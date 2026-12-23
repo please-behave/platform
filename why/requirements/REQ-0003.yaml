@@ -1,0 +1,18 @@
+id: REQ-0003
+name: Compatibility Test
+area: compatibility
+description: >-
+  The compatibility test must update an installation from the previous versions
+  to edge without a network connection of the services and with synthetic
+  credentials. It must prove that a backup can be restored, that the previous
+  ledger keeps serving during the migration, that no report is refused while
+  the ledger is exchanged, and that the cockpit serves the reports of the
+  oldest and the newest supported CLI and a bound policy after the update. It
+  must run for every change to the edge versions, the previous versions or the
+  test, and for every commit on main.
+rationale: >-
+  Declared versions cannot show that components work together. The breaks so
+  far concerned policies and running old instances.
+decisions:
+  - DEC-0002
+  - DEC-0003

@@ -1,5 +1,7 @@
 ci
 compose
 deps
+docs
+state
 tests
 why

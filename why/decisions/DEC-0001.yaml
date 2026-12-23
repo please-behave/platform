@@ -1,0 +1,18 @@
+id: DEC-0001
+name: A Platform State Is a Numbered Release
+context: >-
+  Ledger, gateway, collector and cockpit are released independently, and
+  nothing says which versions work together. Operators run images, need the
+  matching CLI versions and want to know what an update brings.
+decision: >-
+  A platform state is an immutable release of this repository with an
+  increasing number. It carries a manifest with the version and digest of each
+  image, the range of CLI versions and what an update needs to know. The image
+  tag `platform` in the registry follows the newest state. The CLI gets no tag.
+rationale: >-
+  One release holds the whole set in one place and stays what was tested. The
+  alternative, a Git tag in each component repository, names sources instead of
+  images, spreads one set over four repositories, has no place for the CLI
+  range and needs write access to their contents. The image tag alone would not
+  do either: four tags cannot move at the same moment, and a tag forgets the
+  state before.

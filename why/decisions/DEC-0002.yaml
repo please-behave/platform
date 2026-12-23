@@ -1,0 +1,16 @@
+id: DEC-0002
+name: Migration as a Step before the Exchange
+context: >-
+  The ledger changes its schema only through its own subcommand
+  (ledger:DEC-0003). An installation has to run it at the right moment, also
+  with several instances. Compose can run it through the dependencies of the
+  service, but then removes the old ledger before the migration has succeeded.
+decision: >-
+  Every documented update runs `ledger migrate` of the new version once, as a
+  step of its own, and replaces instances only after it succeeded. The
+  documentation never offers `docker compose up -d` alone as an update.
+rationale: >-
+  A failed migration then leaves the old instances serving. Migrating on start,
+  the alternative, saves one command but lets every new instance fail in a
+  loop, gives every instance the right to change the schema and ties the moment
+  of a removal to an arbitrary restart.

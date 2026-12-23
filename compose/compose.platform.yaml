@@ -1,4 +1,4 @@
-# Draft. The image tag `platform` does not exist yet, see concept.md.
+# The newest platform state, see docs/platform-states.md. None is released yet, so the tag `platform` does not exist.
 name: please-behave
 
 services:

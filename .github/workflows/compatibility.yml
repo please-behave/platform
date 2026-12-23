@@ -1,0 +1,47 @@
+name: Compatibility
+
+on:
+  # Every commit on main gets a result, because a promotion requires one for its commit.
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - compose/**
+      - state/settings.json
+      - tests/**
+      - .github/workflows/compatibility.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compatibility-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update the previous versions to edge
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.9
+      - name: Install the oldest and the newest supported CLI
+        run: |
+          set -euo pipefail
+          for end in from to; do
+            cli="github:please-behave/cli@$(jq -er ".cli.$end" state/settings.json)"
+            mise install "$cli"
+            echo "cli_$end=$(mise where "$cli")/please" >> "$GITHUB_ENV"
+          done
+      - name: Pull the pinned images
+        run: sh tests/compatibility.sh --images | xargs -P 4 -n 1 docker pull --quiet
+      - name: Run the compatibility test
+        run: PLEASE_OLDEST="$cli_from" PLEASE_NEWEST="$cli_to" sh tests/compatibility.sh

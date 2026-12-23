@@ -11,6 +11,12 @@ ignore = [
   # Scripts: standalone programs that print their result and call trusted tools.
   "INP001",  # The test helpers are standalone scripts, not an importable package.
   "S310",    # The test helpers open only the loopback addresses that the test passes.
-  "S603",    # The test helpers start openssl with fixed arguments.
+  "S603",    # The scripts start gh, docker and openssl with argument lists and no shell.
   "T201",    # The test helpers print their result.
 ]
+
+[lint.per-file-ignores]
+# The tests use unittest, which the standard library provides without a dependency.
+"**/test_*.py" = ["PT009", "PT027"]
+# The workflow scripts run gh and docker from the PATH with argument lists and no shell.
+".github/scripts/*.py" = ["S607"]

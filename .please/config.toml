@@ -18,6 +18,14 @@ ref = "414020c293f2a38e76144896e9d3aca03f46eae2"
 dependencies = "none"
 
 [[imports]]
+git = "https://github.com/christianpflugradt/repository-catalog.git"
+path = "rulesets/open-source-software"
+ref = "414020c293f2a38e76144896e9d3aca03f46eae2"
+
+[imports.rule_parameters.license]
+target = "LICENSE"
+
+[[imports]]
 git = "https://github.com/why-first/why-rules.git"
 path = "rulesets/why"
 ref = "fc6cc3647372822c7c58675f2b90df5fb895b8f1"

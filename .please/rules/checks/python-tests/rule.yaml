@@ -1,0 +1,15 @@
+purpose: >-
+  Prove that the scripts that write and publish a platform state work.
+problem: >-
+  They run rarely and act on public releases and image tags, so a defect would show at the worst moment.
+value: >-
+  Defects are found before the push, without touching a registry or a release.
+conditions:
+  - statement: Every test_*.py file in .github/scripts is discovered and passes.
+    rationale: New tests are picked up without configuration.
+success_criteria:
+  - A failing test fails the rule, and so does a run that finds no test.
+out_of_scope:
+  - description: The compatibility test, which needs Docker and the images and has its own workflow.
+placement: >-
+  Local, because the tested scripts exist only in this repository.

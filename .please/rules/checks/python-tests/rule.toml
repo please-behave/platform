@@ -1,0 +1,11 @@
+kind = "please-behave/rule"
+format = 2
+id = "python-tests"
+version = "1.0"
+name = "Python tests"
+description = "The tests of the workflow scripts pass"
+run_at = ["pre-push", "check"]
+
+[check]
+command = "python3 -B -m unittest discover -s .github/scripts"
+timeout_seconds = 60

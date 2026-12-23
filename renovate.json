@@ -48,18 +48,33 @@
       ]
     },
     {
-      "description": "Edge takes every release of a component as soon as the compatibility test passes",
+      "description": "Edge takes component releases without waiting, in one proposal, and merges it only after the checks of the pull request passed",
       "matchPackageNames": [
         "ghcr.io/please-behave/**"
       ],
       "matchFileNames": [
         "compose/compose.edge.yaml"
       ],
-      "minimumReleaseAge": null,
-      "automerge": true
+      "groupName": "edge",
+      "separateMajorMinor": false,
+      "minimumReleaseAge": "0 days",
+      "automerge": true,
+      "automergeType": "pr",
+      "ignoreTests": false
     },
     {
-      "description": "The platform tag moves only through a promotion",
+      "description": "The newest CLI of the supported range joins the edge proposal",
+      "matchPackageNames": [
+        "please-behave/cli"
+      ],
+      "matchFileNames": [
+        "state/settings.json"
+      ],
+      "groupName": "edge",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "The platform images change only with a promoted state",
       "matchPackageNames": [
         "ghcr.io/please-behave/**"
       ],
@@ -77,6 +92,21 @@
         "major"
       ],
       "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the newest CLI of the supported range",
+      "managerFilePatterns": [
+        "/^state/settings\\.json$/"
+      ],
+      "matchStrings": [
+        "\"to\":\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "please-behave/cli",
+      "extractVersionTemplate": "^v(?<version>.+)$"
     }
   ]
 }

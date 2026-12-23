@@ -1,6 +1,7 @@
 #!/bin/sh
-# Updates a filled installation from one set of versions to another, see concept.md.
+# Updates a filled installation from one set of versions to another, see docs/platform-states.md.
 #   sh tests/compatibility.sh --config-only   check the Compose files, start nothing
+#   sh tests/compatibility.sh --images        print the images that the whole update needs
 #   sh tests/compatibility.sh                 run the whole update, needs the images
 # PLEASE_OLDEST and PLEASE_NEWEST name the CLI executables at both ends of the supported range.
 set -eu
@@ -84,6 +85,7 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# @verifies REQ-0002: edge and platform differ only in their images, and edge pins every image by digest.
 check_configuration() {
   previous config --quiet
   next config --quiet
@@ -161,18 +163,21 @@ command = "test -s README.md"
 TOML
 }
 
-grant_viewer_access() {
-  now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  in_postgres wget -T 5 -qO /dev/null --header 'Content-Type: application/json' --post-data \
-    '{"sender":"example-collector","platform":"github","host":"git.example.org","scope":"team/compatibility-example","completed_at":"'"$now"'","heads":[],"inventory":[{"name":"compatibility-example","default_branch":"main","archived":false,"fork":false,"last_activity_at":null,"access":{"coverage":"all","read_at":"'"$now"'","users":[{"id":12345,"permission":"admin","administrator":true}]}}]}' \
-    http://ledger:8080/v1/facts/platform-syncs
+# Stores a fact that needs GitHub OIDC or a sign-in on its normal way, straight in the ledger.
+store() {
+  body=$(python -B "$root/tests/facts.py" "$2" ${3:+"$3"})
+  in_postgres wget -T 5 -qO /dev/null --header 'Content-Type: application/json' --post-data "$body" "http://ledger:8080$1"
 }
 
 seen_in_cockpit() {
   cockpit=$(previous port cockpit 8080)
-  python -I "$root/tests/cockpit_session.py" "http://$cockpit" "$fixture/example.env" "$@"
+  python -B "$root/tests/cockpit.py" "http://$cockpit" "$fixture/example.env" "$@"
 }
 
+if [ "$mode" = --images ]; then
+  { previous config --images && next config --images; } | sort -u
+  exit 0
+fi
 check_configuration
 if [ "$mode" = --config-only ]; then
   exit 0
@@ -187,15 +192,19 @@ old_ledger=$(previous ps -q ledger)
 wait_ready "$old_ledger" "The previous ledger"
 create_repository
 first=$(report "$PLEASE_OLDEST" oldest)
-grant_viewer_access
+store /v1/facts/platform-syncs sync
+store /v1/policy-registrations policy "$first"
+store /v1/policy-bindings binding
 seen_in_cockpit "$first"
 
+# @verifies REQ-0003: a restored backup holds every report.
 echo "2. Back up the database and restore it into a second one"
 in_postgres pg_dump -U ledger -Fc -f /tmp/ledger.dump ledger
 in_postgres createdb -U ledger restored
 in_postgres pg_restore -U ledger -d restored --exit-on-error /tmp/ledger.dump
 [ "$(attestation_count ledger)" = "$(attestation_count restored)" ] || fail "The restored database is incomplete"
 
+# @verifies REQ-0003: the previous ledger stays ready and accepts reports while the schema changes.
 echo "3. Migrate while the previous ledger serves"
 gateway=$(previous port gateway 8080)
 python -I "$root/tests/availability.py" "http://$gateway" "$root/compose/example-key.txt" "$fixture/stop" &
@@ -206,6 +215,7 @@ second=$(report "$PLEASE_OLDEST" oldest-after-migration)
 
 echo "4. Add a new ledger, then remove the previous one"
 next up -d --no-deps --no-recreate --scale ledger=2 --pull never --no-build ledger
+# @verifies REQ-0003: a new ledger takes over next to the previous one without a refused report.
 new_ledger=$(next ps -q ledger | grep -v "^$old_ledger")
 wait_ready "$new_ledger" "The new ledger"
 docker stop "$old_ledger" >/dev/null
@@ -216,10 +226,11 @@ touch "$fixture/stop"
 wait "$prober" || fail "The gateway refused reports during the ledger update"
 prober=
 
+# @verifies REQ-0003: reports of both ends of the CLI range and the bound policy are readable through the cockpit after the update.
 echo "5. Update the other components"
 next up -d --no-deps --pull never --no-build gateway github-collector cockpit
 third=$(report "$PLEASE_NEWEST" newest)
 seen_in_cockpit "$first" "$second" "$third"
 next logs --no-color github-collector | grep -q 'github collector started' || fail "The GitHub collector did not start"
 
-echo "The update kept the data and accepted reports throughout"
+echo "The update kept reports and policy and accepted reports throughout"

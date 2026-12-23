@@ -1,0 +1,16 @@
+id: REQ-0004
+name: Promotion to a Platform State
+area: states
+description: >-
+  A platform state must be published only by a workflow that a maintainer starts
+  for one commit. The workflow must refuse a commit that is not on main or has
+  no successful compatibility test. It must publish the release before it moves
+  the image tag platform, must verify the digest behind each tag, and must use
+  no credential other than the token of its own run.
+rationale: >-
+  A state promises that its versions were tested together and run in a real
+  installation, and a powerful personal token would endanger every package.
+decisions:
+  - DEC-0001
+test_exemption: >-
+  The workflow does not exist yet. Its tests replace this exemption.

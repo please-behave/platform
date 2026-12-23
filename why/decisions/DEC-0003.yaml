@@ -1,0 +1,18 @@
+id: DEC-0003
+name: Update from the Preceding State and Stops
+context: >-
+  Operators update at different intervals. The history of the ledger refutes
+  the obvious rule that any version within a major version may be skipped:
+  going from 1.8 to 1.41 emptied reads without an error, because a version
+  between them filled new tables, and columns that version 2 still writes
+  are to be removed after 3.0.0 without a new major version.
+decision: >-
+  The unit of an update is the platform state. An update from the directly
+  preceding state is tested and works without downtime. States may be skipped,
+  except stops. A state is a stop when it is the first that no longer uses
+  something a later migration removes, or when its migration does work that
+  later versions do not repeat.
+rationale: >-
+  Component version numbers do not tell whether a step can be left out, and the
+  manifest can. Forbidding to skip any state, the alternative, is simpler to
+  promise but forces needless steps on operators who update rarely.

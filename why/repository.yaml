@@ -2,10 +2,15 @@ repository:
   alias: platform
   source: github:please-behave/platform
 linked:
+  - alias: why
+    source: github:please-behave/why
   - alias: ledger
     source: github:please-behave/ledger
   - alias: docs
     source: github:please-behave/docs
+tests:
+  - tests/**
+  - .github/scripts/test_*.py
 docs:
   - README.md
-  - concept.md
+  - docs/**/*.md

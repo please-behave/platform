@@ -1,0 +1,13 @@
+id: REQ-0002
+name: Edge Follows the Component Releases
+area: states
+description: >-
+  The edge Compose file must pin each image by digest and differ from the
+  platform Compose file only in its images. New component releases must be
+  proposed for it without a waiting time, several in one proposal, and merged
+  automatically only when the compatibility test passed.
+rationale: >-
+  Incompatible releases show at once and stay out of edge, and a breaking
+  change can move two components together.
+decisions:
+  - DEC-0001
