@@ -36,4 +36,4 @@ The CLI has no platform tag, because it is installed where developers and CI wor
 python3 .github/scripts/platform_state.py 1 build
 ```
 
-This writes `platform.json` and `images.env` for the current edge versions to the folder `build`. It reads the API versions and the last migration from the component releases with the GitHub CLI. The CLI range and `stop` come from [`state/settings.json`](../state/settings.json). Set `stop` as [DEC-0003](../why/decisions/DEC-0003.yaml) describes.
+This writes `platform.json` and `images.env` for the current edge versions to the folder `build`. It reads the API versions and the last migration from the component releases with the GitHub CLI. The CLI range and `stop` come from [`state/settings.json`](../state/settings.json). Set `stop` as [DEC-0003](../why/decisions/DEC-0003.yaml) describes. [Publish a platform state](publish.md) describes what maintainers do.

@@ -1,0 +1,90 @@
+name: Promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit on main whose edge versions run in a real installation
+        type: string
+        required: true
+      dry_run:
+        description: Show the state and the tag changes, publish nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    name: Publish the state
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      actions: read # The result of the compatibility test
+      contents: write # The release
+      packages: write # The image tag platform
+    env:
+      GH_TOKEN: ${{ github.token }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.9
+      - name: Show the state and the tag changes
+        if: inputs.dry_run
+        run: python3 -B .github/scripts/promote.py promote "$COMMIT"
+      - name: Publish the state and move the tags
+        if: ${{ !inputs.dry_run }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          python3 -B .github/scripts/promote.py promote "$COMMIT" --publish
+
+  propose:
+    name: Propose the state as the previous one
+    needs: promote
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # The branch of the proposal
+      pull-requests: write # The proposal
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install Python
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.9
+      - name: Open the pull request
+        run: |
+          set -euo pipefail
+          state=$(python3 -B .github/scripts/promote.py adopt)
+          branch="adopt/$state"
+          if git diff --quiet || gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --silent 2>/dev/null; then
+            echo "$state is already adopted or proposed"
+            exit 0
+          fi
+          gh auth setup-git
+          git switch --create "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit --all --message "chore(state): test updates from $state"
+          git push origin "$branch"
+          gh pr create --head "$branch" --title "chore(state): test updates from $state" \
+            --body "Makes $state the previous state of the compatibility test and the default of \`compose.platform.yaml\`."

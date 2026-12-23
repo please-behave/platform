@@ -6,11 +6,12 @@ description: >-
   for one commit. The workflow must refuse a commit that is not on main or has
   no successful compatibility test. It must publish the release before it moves
   the image tag platform, must verify the digest behind each tag, and must use
-  no credential other than the token of its own run.
+  no credential other than the token of its own run. By default it must only
+  show the state and the tag changes. When a tag cannot be moved, it must fail
+  and name the images that already carry the state, and a second run for the
+  same commit must complete the tags without another release.
 rationale: >-
   A state promises that its versions were tested together and run in a real
   installation, and a powerful personal token would endanger every package.
 decisions:
   - DEC-0001
-test_exemption: >-
-  The workflow does not exist yet. Its tests replace this exemption.

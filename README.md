@@ -9,6 +9,7 @@ This repository describes how to operate Please Behave: which versions of ledger
 - [Platform states](docs/platform-states.md): what a state contains, and what edge is.
 - [Update](docs/update.md): order, migration, stops and the way back.
 - [Backup](docs/backup.md): back up and restore the database.
+- [Publish a platform state](docs/publish.md): for maintainers of this repository.
 - [Why](why/README.md): the decisions and requirements behind it.
 
 ## Work on this repository
