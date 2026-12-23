@@ -8,7 +8,7 @@ This repository describes how to operate Please Behave: which versions of ledger
 
 - [`concept.md`](concept.md) holds the proposal and its open decisions.
 - [`compose/compose.edge.yaml`](compose/compose.edge.yaml) runs the newest releases, [`compose/compose.platform.yaml`](compose/compose.platform.yaml) the versions of a platform state. Both name the settings they require.
-- [`tests/compatibility.sh`](tests/compatibility.sh) updates a filled installation from the [previous versions](tests/previous.env) to edge.
+- [`tests/compatibility.sh`](tests/compatibility.sh) updates a filled installation from the [previous versions](tests/previous.env) to edge. It needs the images, and the variables `PLEASE_OLDEST` and `PLEASE_NEWEST` with the paths of two CLI executables.
 
 Run `mise install` and `please sync --yes` once. Check the Compose files without starting anything:
 

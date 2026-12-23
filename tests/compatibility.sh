@@ -128,7 +128,7 @@ report() {
     export PLEASE_GATEWAY_KEY
     cd "$fixture/work"
     please sync --yes
-    git add .
+    git add README.md .please/config.toml .please/rules
     git -c user.name="Example Author" -c user.email="author@example.org" commit --allow-empty -m "Report as $2"
     git push "$fixture/remote.git" HEAD:refs/heads/main
   ) >&2
@@ -210,6 +210,8 @@ new_ledger=$(next ps -q ledger | grep -v "^$old_ledger")
 wait_ready "$new_ledger" "The new ledger"
 docker stop "$old_ledger" >/dev/null
 docker rm "$old_ledger" >/dev/null
+# Connections of the gateway to the removed instance fail only now.
+sleep 5
 touch "$fixture/stop"
 wait "$prober" || fail "The gateway refused reports during the ledger update"
 prober=

@@ -1,6 +1,6 @@
 # Operating model
 
-Status: proposal of 2026-12-23. The Compose files and the test script are drafts: their configuration is checked, the services have not been started. Statements marked *(trial)* still need that run.
+Status: proposal of 2026-12-23, checked in a local trial the same day. The [results](#trial-results) include two failures that changed this proposal.
 
 ## What a platform state is
 
@@ -15,7 +15,7 @@ Status: proposal of 2026-12-23. The Compose files and the test script are drafts
     "cockpit": { "version": "1.29.0", "digest": "sha256:..." },
     "github-collector": { "version": "1.6.0", "digest": "sha256:..." }
   },
-  "cli": { "from": "3.1.0", "to": "4.6.0" },
+  "cli": { "from": "4.2.0", "to": "4.6.0" },
   "contracts": { "gateway-ingest": 3, "ledger-ingest": 3, "ledger-read": 11 },
   "postgres": 19,
   "ledger_migration": "20261229000000",
@@ -56,7 +56,7 @@ With an index as its only source, [`imagetools create`](https://docs.docker.com/
 
 ## Migrations
 
-**Recommendation: keep `ledger migrate` a step of its own and let the deployment run it automatically.** This is what ledger:DEC-0003, REQ-0001 and REQ-0004 require. Compose already does so.
+**Recommendation: keep `ledger migrate` a step of its own and let the deployment run it automatically.** This is what ledger:DEC-0003, REQ-0001 and REQ-0004 require.
 
 **Alternative: migrate on start.** It saves one container definition, and a lock already serializes concurrent runs. With several instances it costs more:
 
@@ -66,11 +66,19 @@ With an index as its only source, [`imagetools create`](https://docs.docker.com/
 | Database rights | Only the step may change the schema | Every instance may |
 | Moment of a contracting migration | Chosen by the operator | Whenever an instance happens to restart |
 
-**Compose, single instance**, `docker compose pull && docker compose up -d`:
+**Compose, single instance:**
 
-1. Compose runs the new `migrate` container. The old ledger keeps serving.
-2. If it fails, Compose stops here and the old ledger stays *(trial)*. Migrations wait at most one second for a table lock, so a failure under load is expected occasionally; run the command again.
-3. Compose replaces ledger, gateway, collector and cockpit. Each is briefly away.
+```sh
+docker compose pull
+docker compose run --rm migrate && docker compose up -d
+```
+
+1. The new `migrate` runs while the old ledger keeps serving. If it fails, nothing has been replaced.
+2. Compose replaces ledger, gateway, collector and cockpit. Each is away for about a second.
+
+`up -d` alone also runs `migrate`, but **removes the old ledger first**: when the migration fails, no ledger runs.
+
+A migration that changes a table in use waits one second for the lock and then fails; run it again. Building an index waits for older transactions without a limit.
 
 **Rolling deployment**, with an orchestrator or by hand as in `tests/compatibility.sh`:
 
@@ -99,12 +107,12 @@ The rule "any version within a major version, never skip a major version" does n
 
 | Update | Result |
 | --- | --- |
-| v1.19.1 or later → any later v1, or v2 | Works. The migrations add, widen or normalize. |
-| v1 → v3 | Refused if policies are registered: v2 `migrate` must copy them first. In a rolling update v2 must also have replaced every v1 instance, because v3 drops tables that v1 uses. |
-| Early v1 → v1.19.1 or later | **Allowed by the rule, but loses data in reads.** `migrate` of the releases up to v1.19.0 also filled the current-state tables; v1.19.1 removed that. I found no later backfill for current releases, deployments and heads. No error appears. |
+| v1.19.1 or later → any later v1, or v2 | Works; tried from v1.34 to v2. The migrations add, widen or normalize. |
+| v1 → v3 | Refused if policies are registered: v2 `migrate` must copy them first. Without policies it runs, but v1 instances that still serve then fail with 500 in the repository overview and in policy registration, although `/readyz` stays green. |
+| Early v1 → v1.19.1 or later | **Allowed by the rule, but loses data in reads.** `migrate` of the releases up to v1.19.0 also filled the current-state tables; v1.19.1 removed that. From v1.8 straight to v1.41, the latest attestations, releases and deployments came back empty, without an error. Via v1.19.0 they were complete. |
 | v2 → the release after v3.0.0 | **Allowed by the rule, but breaks a rolling update.** A migration already on `main` drops columns that v2 instances still write. With all instances stopped it works. |
 
-One more trap: a v1 instance can still register a policy after v2 `migrate` has run. Run v2 `migrate` again after the last v1 instance is gone, or v3 may refuse.
+One more trap: a policy that a v1 instance registers after v2 `migrate` is invisible to v2, and v3 refuses. Run v2 `migrate` again after the last v1 instance is gone.
 
 **Recommendation.** The unit is the platform state, not the component version:
 
@@ -120,7 +128,7 @@ One more trap: a v1 instance can still register a policy after v2 `migrate` has 
 
 During an update, the new ledger must serve the *previous* gateway, collector and cockpit. Beyond that, no distance is supported: all four belong to one state. A real case shows why:
 
-- Cockpit v1.28 reads a policy by `version`. Ledger v3 removed that parameter, so this view fails.
+- Cockpit v1.28 reads a policy by `version`. Ledger v3 removed that parameter and answers 400.
 - Cockpit v1.29 reads it by `registration`, which it can do since ledger v2.
 - The only smooth path is ledger v2, cockpit v1.29, ledger v3. A breaking removal must therefore wait until the consumer has moved in an *earlier* state.
 
@@ -128,7 +136,7 @@ During an update, the new ledger must serve the *previous* gateway, collector an
 
 **Recommendation:** the test decides, and the contract versions explain a failure. Later, each consumer declares the range it supports, such as `ledger-read: 10-11`, and the promotion checks it. **Alternative:** rely on declared ranges alone; cheaper, but it proves nothing.
 
-The **CLI** speaks only to the gateway. The range starts at 3.1.0, which the documentation names as minimum, and ends at the newest tested version. Newer versions are untested.
+The **CLI** speaks only to the gateway. The range covers what the test covers, today 4.2.0 to 4.6.0. The documentation names 3.1.0 as minimum. Newer versions are untested.
 
 ## Compatibility test
 
@@ -137,12 +145,29 @@ The **CLI** speaks only to the gateway. The range starts at 3.1.0, which the doc
 1. Start the previous state, report through a Git hook with the oldest CLI, read the report through the cockpit.
 2. Back up the database, restore it into a second one, compare the number of attestations.
 3. Migrate while the old ledger serves; it must stay ready and accept a report.
-4. Add the new ledger, remove the old one. A probe reports five times a second throughout, and none may be refused.
+4. Add the new ledger, remove the old one. A probe reports five times a second until some seconds after that, and none may be refused.
 5. Update the other components, report with the newest CLI, read old and new reports through the cockpit.
 
 The cockpit read uses a session cookie made from the synthetic key, so no GitHub sign-in is needed. This ties the test to the cockpit's cookie format. Not covered: real GitHub sign-in and OIDC, collector reads from GitHub, policies, and migration time on large databases. Registering a policy before the update should come next, since both breaks above concerned policies.
 
-**Images for the trial**, pinned in `compose.edge.yaml` and `tests/previous.env`: PostgreSQL 19-alpine, ledger v2.0.0 and v3.0.0, gateway v2.7.0, cockpit v1.29.0, GitHub collector v1.6.0. It also needs CLI 3.1.0 and 4.6.0.
+### Trial results
+
+The images are pinned in `compose.edge.yaml` and `tests/previous.env`. All data sets were tiny.
+
+| Tried | Result |
+| --- | --- |
+| Compatibility test, ledger v2.0.0 to edge | Passed. 36 of 36 reports accepted during migration and exchange. |
+| Hook report through gateway and ledger to the cockpit | Passed with CLI 4.2.0 and 4.6.0. **CLI 3.1.0 was not tried.** |
+| Old ledger during a migration (v1.34 to v2, v2 to v3) | Every write and read succeeded. |
+| v1.34 via v2 to v3 with a policy | Works, if no policy arrives on v1 after v2 `migrate`; otherwise v2 `migrate` has to run again. |
+| v1.34 directly to v3 with a policy | **Refused**, v1 keeps working, and running v2 `migrate` and then v3 `migrate` repairs it. |
+| The same through `docker compose up -d` | **Outage**: the old ledger was gone, the new one not started. |
+| Plain `up -d`, v2 to v3 | Gateway answered 503 for about a second. |
+| `up -d` with the older version after the update | **Fails** at `migrate`; with `--no-deps` the older ledger serves. |
+
+The refusal names the remedy, "run the migrate subcommand of ledger 2 first", but repeats it three times with internal details, and does not say that v1 instances must be stopped before v3 runs. It should name the image version to use.
+
+Not tried: large databases, orchestrators, two gateways or cockpits, and the column removal that follows v3.0.0, which is known from the ledger source only.
 
 ## Backup, restore and the way back
 
@@ -156,7 +181,7 @@ After a failed update:
 | New version misbehaves, no contracting migration | Start the previous images on the new schema with `up -d --no-deps ledger gateway cockpit`. |
 | A contracting migration ran that the previous version cannot use | Fix forward, or restore the backup and start the previous state. Reports since the backup are lost. |
 
-`--no-deps` matters: the `migrate` of an older version fails on a newer schema because it finds migrations it does not know, and Compose would then not start the ledger. The older ledger itself becomes ready, as it checks only its own migrations.
+`--no-deps` matters: the `migrate` of an older version fails on a newer schema because it finds migrations it does not know, and Compose then starts no ledger. The older ledger itself becomes ready, as it checks only its own migrations.
 
 A new PostgreSQL major version is a separate dump and restore, never part of a state update.
 
@@ -177,10 +202,10 @@ They move after the first promoted state. Until then `docs` stays the only place
 | Question | Recommendation |
 | --- | --- |
 | Form of a platform state | Release with manifest, plus the moving image tag |
-| Versions of `platform-1` | The current edge versions, after the trial and a real deployment |
+| Versions of `platform-1` | The current edge versions, after a real deployment |
 | Migrate on start | No |
 | Update promise | From the preceding state without downtime; skip anything but stops |
-| Oldest CLI | 3.1.0, if the trial confirms it |
-| Work in the components | `ledger migrate --check` and contraction marker first, then a health check command and graceful shutdown of the cockpit |
+| Oldest CLI | 4.2.0, the oldest one tried; 3.1.0 if it passes the same test |
+| Work in the components | `ledger migrate --check` and contraction marker first, then a health check command, graceful shutdown of the cockpit and a clearer refusal in v3 |
 
 Once decided, these become requirements and decisions in `why/`.
