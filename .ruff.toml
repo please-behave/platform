@@ -1,0 +1,16 @@
+line-length = 140
+
+[lint]
+select = ["ALL"]
+ignore = [
+  # Always: every repository carries these.
+  "D",       # Require docstrings where they convey information the code cannot express.
+  "COM812",  # Ruff's formatter owns trailing comma placement.
+  "ISC001",  # Ruff's formatter can join string literals when it collapses lines.
+  "CPY001",  # The license lives in LICENSE, not in file headers.
+  # Scripts: standalone programs that print their result and call trusted tools.
+  "INP001",  # The test helpers are standalone scripts, not an importable package.
+  "S310",    # The test helpers open only the loopback addresses that the test passes.
+  "S603",    # The test helpers start openssl with fixed arguments.
+  "T201",    # The test helpers print their result.
+]

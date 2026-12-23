@@ -1,0 +1,19 @@
+purpose: >-
+  Keep the edge and platform Compose files valid and in step.
+problem: >-
+  Two copies of one installation drift apart unnoticed, and the compatibility test of edge then says nothing about platform.
+value: >-
+  What passes the compatibility test with edge describes the installation that platform operators run.
+conditions:
+  - statement: Both files are accepted by Docker Compose and are identical apart from their first comment and their images.
+    rationale: Only the versions may tell edge and platform apart.
+  - statement: Every image of edge is pinned by digest.
+    rationale: A test result is only meaningful for known images.
+success_criteria:
+  - A failing test fails the rule and a passing test passes it.
+out_of_scope:
+  - description: Starting the services, which the full run of the compatibility test does.
+limitations:
+  - Requires the Docker Compose plugin.
+placement: >-
+  Local, because the tested files exist only in this repository.

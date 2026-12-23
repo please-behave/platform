@@ -1,0 +1,11 @@
+kind = "please-behave/rule"
+format = 2
+id = "compose-configuration"
+version = "1.0"
+name = "Compose configuration"
+description = "The edge and platform Compose files are valid and differ only in their images"
+run_at = ["pre-push"]
+
+[check]
+command = "sh tests/compatibility.sh --config-only"
+timeout_seconds = 60

@@ -1,0 +1,88 @@
+# Draft. The newest releases, see concept.md. Renovate updates the images.
+name: please-behave
+
+services:
+  postgres:
+    image: docker.io/library/postgres:19-alpine@sha256:5ff02674c0b20dbb699e58729e56619dec69c9f3f691f303b629c0326f552c89
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+      POSTGRES_PASSWORD: "${LEDGER_DATABASE_PASSWORD:?}"
+      # Keep the existing volume layout when the image default changes in PostgreSQL 18+.
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledger", "-d", "ledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    networks: [private]
+
+  migrate:
+    image: &ledger-image ghcr.io/please-behave/ledger:v3.0.0@sha256:5105609fd15b6e55cb58588ba1f994de1dfd3a62abfe80cf16cc53fac2c44e48
+    command: ["migrate"]
+    environment: &ledger-environment
+      LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [private]
+
+  ledger:
+    image: *ledger-image
+    environment: *ledger-environment
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks: [private]
+
+  gateway:
+    image: ghcr.io/please-behave/gateway:v2.7.0@sha256:5f594247b2444b78573f00d973832ac4d1197ebbdaddd29321fd09782fdaa05a
+    environment:
+      GATEWAY_LEDGER_URL: http://ledger:8080
+      GATEWAY_API_KEYS: "${GATEWAY_API_KEYS:?}"
+    depends_on:
+      - ledger
+    ports:
+      - "127.0.0.1:${GATEWAY_HOST_PORT:-8080}:8080"
+    restart: unless-stopped
+    networks: [default, private]
+
+  cockpit:
+    image: ghcr.io/please-behave/cockpit:v1.29.0@sha256:59b62a11819bae3e590963b5755339471a71a32b4c933bf681ad7ef42508a669
+    environment:
+      COCKPIT_BIND_ADDR: 0.0.0.0:8080
+      COCKPIT_LEDGER_URL: http://ledger:8080
+      COCKPIT_GITHUB_CLIENT_ID: "${COCKPIT_GITHUB_CLIENT_ID:?}"
+      COCKPIT_GITHUB_CLIENT_SECRET: "${COCKPIT_GITHUB_CLIENT_SECRET:?}"
+      COCKPIT_GITHUB_CALLBACK_URL: "${COCKPIT_GITHUB_CALLBACK_URL:?}"
+      COCKPIT_COOKIE_KEY: "${COCKPIT_COOKIE_KEY:?}"
+    depends_on:
+      - ledger
+    ports:
+      - "127.0.0.1:${COCKPIT_HOST_PORT:-8081}:8080"
+    restart: unless-stopped
+    networks: [default, private]
+
+  github-collector:
+    image: ghcr.io/please-behave/github-collector:v1.6.0@sha256:777357d7af9eab4fa75025e45c71f70b74b81680e2bd28a690f396e790a0dd36
+    profiles: [collector]
+    env_file:
+      - path: "${GITHUB_COLLECTOR_ENV_FILE:-.env.collector}"
+        required: false
+    environment:
+      GITHUB_COLLECTOR_LEDGER_URL: http://ledger:8080
+    depends_on:
+      - ledger
+    restart: unless-stopped
+    networks: [default, private]
+
+networks:
+  private:
+    internal: true
+
+volumes:
+  postgres-data:

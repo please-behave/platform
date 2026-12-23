@@ -1,0 +1,27 @@
+include = [
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/security/mise.toml?ref=414020c293f2a38e76144896e9d3aca03f46eae2",
+  "git::https://github.com/why-first/why-rules.git//rulesets/why/mise.toml?ref=fc6cc3647372822c7c58675f2b90df5fb895b8f1",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/python/mise.toml?ref=e3950830d34b6de16fcded62061bdabdad2143e5",
+  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/shell/mise.toml?ref=219ecce6ab02acf81c363ed3db31f85f6569c440",
+]
+
+[tools]
+"github:please-behave/cli" = "4.6.0"
+python = "3.15.3"
+
+[tasks.format]
+description = "Format the repository's shell scripts"
+run = "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shfmt -w"
+
+[tasks.lint]
+description = "Format, then lint and type-check Python and shell sources"
+run = [
+  "mise run format",
+  "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
+  "basedpyright --warnings",
+  "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shellcheck --rcfile=.shellcheckrc --",
+]
+
+[tasks.setup]
+description = "Fetch dependencies for CI and offline Git hooks (the repository has none yet)"
+run = "true"

@@ -1,0 +1,11 @@
+repository:
+  alias: platform
+  source: github:please-behave/platform
+linked:
+  - alias: ledger
+    source: github:please-behave/ledger
+  - alias: docs
+    source: github:please-behave/docs
+docs:
+  - README.md
+  - concept.md
