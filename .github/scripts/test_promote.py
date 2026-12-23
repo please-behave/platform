@@ -5,9 +5,10 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import cast
+from urllib.parse import parse_qs, urlsplit
 
 import platform_state
-from promote import Promotion, PromotionError, Release
+from promote import Promotion, PromotionError, Release, proposal
 from test_platform_state import COMPOSE, SETTINGS, edge_state, github
 
 REPOSITORY = "please-behave/platform"
@@ -188,6 +189,16 @@ class PromotionTest(unittest.TestCase):
         self.assertFalse(settings["stop"])
         for name, image in edge_state()["images"].items():
             self.assertEqual(compose.count(f":-ghcr.io/please-behave/{name}:platform@{image['digest']}}}"), 1)
+
+    def test_link_opens_the_filled_pull_request_form(self) -> None:
+        link = proposal(REPOSITORY, "platform-1")
+        self.assertRegex(link, r"^\[[^\]]+\]\([^\s()]+\)\n$")
+        form = urlsplit(link.partition("](")[2].removesuffix(")\n"))
+        self.assertEqual(form.path, f"/{REPOSITORY}/compare/main...adopt/platform-1")
+        fields = parse_qs(form.query)
+        self.assertEqual(fields["expand"], ["1"])
+        self.assertEqual(fields["title"], ["chore(state): test updates from platform-1"])
+        self.assertIn("`compose.platform.yaml`", fields["body"][0])
 
 
 if __name__ == "__main__":

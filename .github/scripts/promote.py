@@ -10,6 +10,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypedDict, cast
+from urllib.parse import quote, urlencode
 
 import platform_state
 from platform_state import COMPONENTS, Manifest, Run
@@ -64,6 +65,16 @@ def notes(manifest: Manifest, previous: Manifest | None, repository: str) -> str
     lines += [f"| {component} | {image['version']} |" for component, image in manifest["images"].items()]
     lines += [f"| CLI | {manifest['cli']['from']} to {manifest['cli']['to']} |", f"| PostgreSQL | {manifest['postgres']} |"]
     return "\n".join(lines) + "\n"
+
+
+def proposal(repository: str, state: str) -> str:
+    fields = {
+        "expand": "1",
+        "title": f"chore(state): test updates from {state}",
+        "body": f"Makes {state} the previous state of the compatibility test and the default of `compose.platform.yaml`.",
+    }
+    form = f"https://github.com/{repository}/compare/main...adopt/{state}?{urlencode(fields, quote_via=quote)}"
+    return f"[Open the pull request that adopts {state}]({form})\n"
 
 
 class Promotion:
@@ -212,8 +223,14 @@ def main() -> None:
     _ = promote.add_argument("commit", help="the commit whose edge versions become the state")
     _ = promote.add_argument("--publish", action="store_true", help="act instead of showing what would happen")
     _ = commands.add_parser("adopt", help="write the newest state into this checkout and print its name")
+    link = commands.add_parser("link", help="link the filled pull request form that adopts a state")
+    _ = link.add_argument("state", help="the name of the state, such as platform-1")
     arguments = parser.parse_args()
-    adopting = cast("str", arguments.command) == "adopt"
+    command = cast("str", arguments.command)
+    if command == "link":
+        summarize(proposal(os.environ["GITHUB_REPOSITORY"], cast("str", arguments.state)))
+        return
+    adopting = command == "adopt"
     promotion = Promotion(os.environ["GITHUB_REPOSITORY"], platform_state.run, print if adopting else summarize)
     try:
         if adopting:

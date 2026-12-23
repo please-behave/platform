@@ -59,7 +59,6 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # The branch of the proposal
-      pull-requests: write # The proposal
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -72,19 +71,20 @@ jobs:
           install_args: python
           experimental: true
           version: 2026.12.9
-      - name: Open the pull request
+      - name: Push the proposal and link its pull request form
         run: |
           set -euo pipefail
           state=$(python3 -B .github/scripts/promote.py adopt)
           branch="adopt/$state"
-          if git diff --quiet || gh api "repos/$GITHUB_REPOSITORY/branches/$branch" --silent 2>/dev/null; then
-            echo "$state is already adopted or proposed"
+          if git diff --quiet; then
+            echo "$state is already adopted" | tee -a "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          gh auth setup-git
-          git switch --create "$branch"
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit --all --message "chore(state): test updates from $state"
-          git push origin "$branch"
-          gh pr create --head "$branch" --title "chore(state): test updates from $state" \
-            --body "Makes $state the previous state of the compatibility test and the default of \`compose.platform.yaml\`."
+          if [ -z "$(git ls-remote --heads origin "refs/heads/$branch")" ]; then
+            gh auth setup-git
+            git switch --create "$branch"
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit --all --message "chore(state): test updates from $state"
+            git push origin "$branch"
+          fi
+          python3 -B .github/scripts/promote.py link "$state"
