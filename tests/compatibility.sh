@@ -218,5 +218,6 @@ next up -d --no-deps --pull never --no-build gateway github-collector cockpit
 third=$(report "$PLEASE_NEWEST" newest)
 seen_in_cockpit "$first" "$second" "$third"
 next logs --no-color github-collector | grep -q 'github collector started' || fail "The GitHub collector did not start"
+next exec -T github-collector /usr/local/bin/github-collector healthcheck || fail "The GitHub collector is not healthy"
 
 echo "The update kept reports and policy and accepted reports throughout"

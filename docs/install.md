@@ -98,6 +98,7 @@ First decide [who may send](admit-senders.md). For CI on GitHub you need two var
 | Secret | `GITHUB_COLLECTOR_TOKEN_EXAMPLE_ORG`, one per GitHub account |
 | Network | Reaches the ledger and `api.github.com`. Reached by nobody. |
 | Instances | exactly one |
+| Health | `/usr/local/bin/github-collector healthcheck` |
 
 **Check:** Within a minute or so, longer with many repositories, the log shows `ledger delivery` with `ledger_status` 204 for each scope, and no line of level `WARN`. A warning names what the token cannot read, see [The collector warns](logs-and-troubleshooting.md#the-collector-warns).
 

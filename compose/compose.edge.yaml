@@ -77,6 +77,8 @@ services:
       GITHUB_COLLECTOR_LEDGER_URL: http://ledger:8080
     depends_on:
       - ledger
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/github-collector", "healthcheck"]
     restart: unless-stopped
     networks: [default, private]
 
