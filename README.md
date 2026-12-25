@@ -4,8 +4,6 @@
 
 This is the operation guide of Please Behave. It is for people who run the server side: four container images and a PostgreSQL database. It works for every container runtime. What Please Behave does and how to use it is in the [documentation](https://please-behave.github.io/docs/).
 
-> **No platform state has been published yet.** The release `platform-1`, its `images.env` and the image tag `platform` do not exist so far. Until they do, take the image references from [`compose.edge.yaml`](compose/compose.edge.yaml) wherever a page tells you to take them from a state.
-
 ## Read this guide
 
 | You want to | Page |

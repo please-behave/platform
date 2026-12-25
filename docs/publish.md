@@ -16,9 +16,8 @@ Only a maintainer can change these settings, and each has to be done before the 
 2. Check `stop` in [`state/settings.json`](../state/settings.json) at that commit, see [DEC-0003](../why/decisions/DEC-0003.yaml).
 3. Start the workflow **Promote** on `main` with that commit. `dry_run` is on: the job summary shows the manifest, the release notes and the tag changes.
 4. Start it again with `dry_run` off.
-5. Open the link in the summary of the job "Propose the state as the previous one". It leads to the filled pull request form for the branch `adopt/platform-N` that the workflow pushed. Create the pull request and merge it. It makes the state the previous one of the compatibility test and the default of `compose.platform.yaml`, and sets `stop` back. According to the GitHub documentation, checks start as usual on a pull request that a person opens; this has not been tried here yet.
-6. After the first state, delete the notice "No platform state has been published yet" from the [README](../README.md). It is the only place in the guide that needs it.
-7. Where the state changes how something works, add a note "from platform-N" to the page in question.
+5. Open the link in the summary of the job "Propose the state as the previous one". It leads to the filled pull request form for the branch `adopt/platform-N` that the workflow pushed. Create the pull request and merge it. It makes the state the previous one of the compatibility test and the default of `compose.platform.yaml`, and sets `stop` back. Checks start as usual, because a person opens the pull request.
+6. Where the state changes how something works, add a note "from platform-N" to the page in question.
 
 The workflow refuses a commit that is not on `main`, has no successful compatibility test, or is older than the newest state.
 
