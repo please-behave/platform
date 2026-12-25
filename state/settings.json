@@ -1,4 +1,4 @@
 {
   "cli": { "from": "4.2.0", "to": "4.7.0" },
-  "stop": true
+  "stop": false
 }
