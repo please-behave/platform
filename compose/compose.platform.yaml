@@ -1,4 +1,4 @@
-# The newest platform state, see docs/platform-states.md.
+# The images of platform-1, see docs/platform-states.md.
 name: please-behave
 
 services:
@@ -21,7 +21,7 @@ services:
     networks: [private]
 
   migrate:
-    image: &ledger-image "${LEDGER_IMAGE:-ghcr.io/please-behave/ledger:platform}"
+    image: &ledger-image "${LEDGER_IMAGE:-ghcr.io/please-behave/ledger:platform@sha256:463f1967dd04f3f0c58ae62f90ea9c966f61eab7937f9e1d27025621bcfb2fa3}"
     command: ["migrate"]
     environment: &ledger-environment
       LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
@@ -40,7 +40,7 @@ services:
     networks: [private]
 
   gateway:
-    image: "${GATEWAY_IMAGE:-ghcr.io/please-behave/gateway:platform}"
+    image: "${GATEWAY_IMAGE:-ghcr.io/please-behave/gateway:platform@sha256:e11f00c4a0c79bfc6f988249c6349488b490347c6c673048fa0f2efa76824da6}"
     environment:
       GATEWAY_LEDGER_URL: http://ledger:8080
       GATEWAY_API_KEYS: "${GATEWAY_API_KEYS:?}"
@@ -52,7 +52,7 @@ services:
     networks: [default, private]
 
   cockpit:
-    image: "${COCKPIT_IMAGE:-ghcr.io/please-behave/cockpit:platform}"
+    image: "${COCKPIT_IMAGE:-ghcr.io/please-behave/cockpit:platform@sha256:cf85a0f7640bd36555464ff8f468e29678e5c73b0551df539c418dfa4e4b9de5}"
     environment:
       COCKPIT_BIND_ADDR: 0.0.0.0:8080
       COCKPIT_LEDGER_URL: http://ledger:8080
@@ -68,7 +68,7 @@ services:
     networks: [default, private]
 
   github-collector:
-    image: "${GITHUB_COLLECTOR_IMAGE:-ghcr.io/please-behave/github-collector:platform}"
+    image: "${GITHUB_COLLECTOR_IMAGE:-ghcr.io/please-behave/github-collector:platform@sha256:8f9d24ed6237e3cdc66ac3fae95a58c04685f4cca37ba34b1f0f4a6dcd0ee1a4}"
     profiles: [collector]
     env_file:
       - path: "${GITHUB_COLLECTOR_ENV_FILE:-.env.collector}"
