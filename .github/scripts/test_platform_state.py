@@ -10,7 +10,7 @@ from schema_check import violations
 COMPOSE = (platform_state.ROOT / platform_state.COMPOSE).read_text(encoding="utf-8")
 SETTINGS = (platform_state.ROOT / platform_state.SETTINGS).read_text(encoding="utf-8")
 SCHEMA = cast("dict[str, object]", json.loads((platform_state.ROOT / "state/platform.schema.json").read_text(encoding="utf-8")))
-MIGRATIONS = "20261121000000_create_attestations.sql\n20261229000000_drop_tables.sql\n20261228000005_add_state.sql\n"
+MIGRATIONS = "20261121000000_create_attestations.sql\n20261229000000_drop_tables.sql\n20261228000005_add_state.sql\ncontracting.txt\n"
 
 
 def github(command: list[str]) -> str:

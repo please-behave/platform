@@ -74,8 +74,9 @@ def contract_version(images: dict[str, Image], component: str, api: str, execute
 
 def last_migration(images: dict[str, Image], execute: Run) -> str:
     path = released("ledger", images["ledger"]["version"], "migrations")
-    names = execute(["gh", "api", path, "--jq", ".[].name"]).split()
-    return find(r"^\d{14}", max(names, default=""), "the migrations of the ledger")[0]
+    names = execute(["gh", "api", path, "--jq", ".[].name"])
+    migrations = cast("list[str]", re.findall(r"^\d{14}(?=_.*\.sql$)", names, re.MULTILINE))
+    return find(r"\d+", max(migrations, default=""), "the migrations of the ledger")[0]
 
 
 def build(state: int, compose: str, settings: str, execute: Run) -> Manifest:
