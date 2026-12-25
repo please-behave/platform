@@ -157,6 +157,7 @@ class PromotionTest(unittest.TestCase):
         self.promote(OLD)
         manifest = edge_state()
         manifest["ledger_migration"] = "20261221000000"
+        manifest["stop"] = True
         self.world.assets["platform-1"]["platform.json"] = json.dumps(manifest)
         self.promote()
         self.assertEqual(self.world.releases[-1]["tag_name"], "platform-2")
