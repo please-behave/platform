@@ -1,39 +1,29 @@
 # Platform states
 
-> No platform state has been released yet. This page describes what a state will contain. Until the first one exists, only edge can be run.
+Ledger, gateway, collector and cockpit are released one by one. A **platform state** says which of their versions belong together. It is a set of four images that were tested with each other, and the range of command line versions that may report to them.
 
-A platform state is a set of versions of ledger, gateway, GitHub collector and cockpit that have been tested together, with the range of CLI versions that report to them. Each state is a release of this repository named `platform-1`, `platform-2` and so on, and never changes after its publication ([DEC-0001](../why/decisions/DEC-0001.yaml)).
+Each state is a [release](https://github.com/please-behave/platform/releases) of this repository, named `platform-1`, `platform-2` and so on. It never changes after its publication ([DEC-0001](../why/decisions/DEC-0001.yaml)).
 
-## Contents of a release
+This guide always describes the newest state. Where a state changed how something works, a note "from platform-N" says how it was before and how it is now.
 
-| Asset | Use |
+## What a release contains
+
+| File | Use |
 | --- | --- |
-| `platform.json` | The manifest: versions and digests of the images, CLI range, API versions, PostgreSQL major version, last ledger migration and whether the state is a stop. Its [schema](../state/platform.schema.json) explains each field. |
-| `images.env` | The same images as variables for [`compose.platform.yaml`](../compose/compose.platform.yaml). |
+| Release notes | What to do before the update, and the versions. |
+| `images.env` | The four images by digest, as `LEDGER_IMAGE`, `GATEWAY_IMAGE`, `COCKPIT_IMAGE` and `GITHUB_COLLECTOR_IMAGE`. The commands of this guide and [`compose.platform.yaml`](../compose/compose.platform.yaml) use these names. |
+| `platform.json` | The same for programs: versions and digests, command line range, API versions, PostgreSQL version of the test, last migration, and whether the state is a [stop](update.md). Its [schema](../state/platform.schema.json) explains each field. |
 
-The image tag `platform` will point at the images of the newest state. It is a convenience: the tags of four images cannot move at the same moment, so a pull during a publication can mix two states. To run exactly one state, also an older one, use its `images.env`:
+Use the digests of `images.env`. The images of the newest state also carry the tag `platform`, but it is only a convenience: four tags cannot move in the same moment, so a download during a publication can mix two states.
 
-```sh
-export COMPOSE_FILE=compose.platform.yaml COMPOSE_ENV_FILES=settings.env,images.env
-docker compose run --rm migrate && docker compose up -d
-```
+## The command line
 
-`settings.env` stands for your own file with the settings that the Compose file requires.
+The command line has no such tag, because it is installed where developers and workflows are. Every version within the range of your state may report to it. Others are untested.
 
 ## Edge
 
-[`compose.edge.yaml`](../compose/compose.edge.yaml) names the newest component releases that passed the [compatibility test](../tests/compatibility.sh). Edge is where a state is tried, not a version to depend on.
+[`compose.edge.yaml`](../compose/compose.edge.yaml) names the newest releases of the components that passed the [compatibility test](../tests/compatibility.sh) together. A state is made from it. Edge is meant for [trying out](try-it.md), because it changes at any time.
 
-The test starts the [previous versions](../tests/previous.env), stores reports and a bound policy, restores a backup, migrates while the old ledger serves, exchanges the ledger without refusing a report and reads everything through the cockpit. It uses the oldest and the newest CLI of the [supported range](../state/settings.json). It does not cover sign-in at GitHub, GitHub OIDC, reads of the collector, large databases and orchestrators.
+The test starts the [previous versions](../tests/previous.env) and stores runs and a policy, restores a backup, migrates while the old ledger works, exchanges the ledger without refusing a run and reads everything through the cockpit. It uses the oldest and the newest command line of the [supported range](../state/settings.json).
 
-## CLI
-
-The CLI has no platform tag, because it is installed where developers and CI work. Any version within the range of a state may report to it. Versions outside are untested.
-
-## Create the manifest
-
-```sh
-python3 .github/scripts/platform_state.py 1 build
-```
-
-This writes `platform.json` and `images.env` for the current edge versions to the folder `build`. It reads the API versions and the last migration from the component releases with the GitHub CLI. The CLI range and `stop` come from [`state/settings.json`](../state/settings.json). Set `stop` as [DEC-0003](../why/decisions/DEC-0003.yaml) describes. [Publish a platform state](publish.md) describes what maintainers do.
+It does not cover the sign-in at GitHub, GitHub OIDC, the reading of the collector at GitHub, what the collector delivers to the old ledger after the migration, large databases, and runtimes other than Docker Compose.

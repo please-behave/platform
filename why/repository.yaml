@@ -2,6 +2,8 @@ repository:
   alias: platform
   source: github:please-behave/platform
 linked:
+  - alias: cli
+    source: github:please-behave/cli
   - alias: why
     source: github:please-behave/why
   - alias: ledger

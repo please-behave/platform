@@ -1,4 +1,4 @@
-# The newest platform state, see docs/platform-states.md. None is released yet, so the tag `platform` does not exist.
+# The newest platform state, see docs/platform-states.md.
 name: please-behave
 
 services:

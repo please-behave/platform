@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 430" role="img" aria-labelledby="title description" font-family="system-ui, sans-serif" font-size="15">
+  <title id="title">How the services of Please Behave talk to each other</title>
+  <desc id="description">Senders and browsers reach gateway and cockpit through an HTTPS proxy. Gateway, cockpit and collector talk to the ledger in the private network, and only the ledger talks to PostgreSQL. The collector reads from GitHub.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 10 5 0 10z" fill="#1459c7"/>
+    </marker>
+  </defs>
+  <rect width="860" height="430" rx="10" fill="#ffffff"/>
+  <rect x="318" y="20" width="524" height="390" rx="10" fill="#f4f7fb" stroke="#77717f" stroke-dasharray="6 5"/>
+  <text x="334" y="46" fill="#605b69">Your private network</text>
+  <g fill="#ffffff" stroke="#77717f" stroke-width="1.5">
+    <rect x="18" y="74" width="140" height="64" rx="8"/>
+    <rect x="18" y="194" width="140" height="64" rx="8"/>
+    <rect x="18" y="324" width="140" height="64" rx="8"/>
+    <rect x="212" y="64" width="72" height="204" rx="8"/>
+  </g>
+  <g fill="#eaf2ff" stroke="#1c56bd" stroke-width="1.5">
+    <rect x="344" y="74" width="140" height="64" rx="8"/>
+    <rect x="344" y="194" width="140" height="64" rx="8"/>
+    <rect x="344" y="324" width="140" height="64" rx="8"/>
+    <rect x="566" y="194" width="100" height="64" rx="8"/>
+  </g>
+  <path d="M728 206v40c0 6 21 11 47 11s47-5 47-11v-40" fill="#ffffff" stroke="#77717f" stroke-width="1.5"/>
+  <ellipse cx="775" cy="206" rx="47" ry="11" fill="#ffffff" stroke="#77717f" stroke-width="1.5"/>
+  <g fill="none" stroke="#1459c7" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M158 106h52"/>
+    <path d="M158 226h52"/>
+    <path d="M284 106h58"/>
+    <path d="M284 226h58"/>
+    <path d="M484 106h40q12 0 12 12v82q0 12 12 12h16"/>
+    <path d="M484 226h80"/>
+    <path d="M484 356h40q12 0 12-12v-92q0-12 12-12h16"/>
+    <path d="M666 226h60"/>
+    <path d="M344 356H160"/>
+  </g>
+  <g fill="#201d27" text-anchor="middle">
+    <text x="88" y="101">Developers,</text>
+    <text x="88" y="121">agents, CI</text>
+    <text x="88" y="231">Browsers</text>
+    <text x="88" y="361">GitHub</text>
+    <text x="248" y="161">HTTPS</text>
+    <text x="248" y="181">proxy</text>
+    <text x="775" y="240" font-size="14">PostgreSQL</text>
+  </g>
+  <g fill="#201d27" text-anchor="middle" font-weight="600">
+    <text x="414" y="111">Gateway</text>
+    <text x="414" y="231">Cockpit</text>
+    <text x="414" y="361">Collector</text>
+    <text x="616" y="231">Ledger</text>
+  </g>
+  <text x="172" y="346" fill="#605b69" font-size="13">reads repositories</text>
+</svg>

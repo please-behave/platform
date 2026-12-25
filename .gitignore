@@ -8,6 +8,9 @@
 .env
 .env.*
 !.env.example
+/compose/settings.env
+/compose/images.env
+/compose/compose.local.yaml
 # Python helper artifacts and editor/OS files
 /.idea/
 __pycache__/

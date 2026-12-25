@@ -26,20 +26,6 @@ cat >"$GITHUB_COLLECTOR_ENV_FILE" <<'ENV'
 GITHUB_COLLECTOR_SCOPES=example-team/sample-app
 GITHUB_COLLECTOR_TOKEN_EXAMPLE_TEAM=synthetic-collector-token
 ENV
-python -I - "$root/compose/example-key.txt" >"$fixture/example.env" <<'PY'
-import hashlib
-import secrets
-import sys
-from pathlib import Path
-
-key = Path(sys.argv[1]).read_text(encoding="utf-8").strip()
-print(f"LEDGER_DATABASE_PASSWORD={secrets.token_hex(16)}")
-print(f"GATEWAY_API_KEYS=example-ci:{hashlib.sha256(key.encode()).hexdigest()}")
-print("COCKPIT_GITHUB_CLIENT_ID=exampleClientId")
-print("COCKPIT_GITHUB_CLIENT_SECRET=exampleClientSecret")
-print("COCKPIT_GITHUB_CALLBACK_URL=https://cockpit.example.org/sign-in/callback")
-print(f"COCKPIT_COOKIE_KEY={secrets.token_hex(64)}")
-PY
 cat >"$fixture/override.yaml" <<'YAML'
 services:
   github-collector:
@@ -51,12 +37,12 @@ services:
 YAML
 
 previous() {
-  docker compose --env-file "$fixture/example.env" --env-file "$root/tests/previous.env" --profile collector \
+  docker compose --env-file "$root/compose/example.env" --env-file "$root/tests/previous.env" --profile collector \
     -f "$root/compose/compose.platform.yaml" -f "$fixture/override.yaml" -p "$project" "$@"
 }
 
 next() {
-  docker compose --env-file "$fixture/example.env" --profile collector \
+  docker compose --env-file "$root/compose/example.env" --profile collector \
     -f "$root/compose/compose.edge.yaml" -f "$fixture/override.yaml" -p "$project" "$@"
 }
 
@@ -171,7 +157,7 @@ store() {
 
 seen_in_cockpit() {
   cockpit=$(previous port cockpit 8080)
-  python -B "$root/tests/cockpit.py" "http://$cockpit" "$fixture/example.env" "$@"
+  python -B "$root/tests/cockpit.py" "http://$cockpit" "$root/compose/example.env" "$@"
 }
 
 if [ "$mode" = --images ]; then
