@@ -21,7 +21,7 @@ services:
     networks: [private]
 
   migrate:
-    image: &ledger-image ghcr.io/please-behave/ledger:v3.10.0@sha256:298487cab41e522869d65a3378784a502b10e99e8e34787c5e91bac10a5cbc9b
+    image: &ledger-image ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
     command: ["migrate"]
     environment: &ledger-environment
       LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
@@ -71,7 +71,7 @@ services:
     networks: [default, private]
 
   github-collector:
-    image: ghcr.io/please-behave/github-collector:v1.8.0@sha256:6d9eea8cd404a914af2e4674023967fd792094903d61021d874bf0b34dcfe8fa
+    image: ghcr.io/please-behave/github-collector:v1.9.0@sha256:9ea919eb5377b93a082e35bade0b2a7717289b99333285998cb416d2fd37487c
     profiles: [collector]
     env_file:
       - path: "${GITHUB_COLLECTOR_ENV_FILE:-.env.collector}"
