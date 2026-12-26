@@ -41,7 +41,7 @@ jobs:
         with:
           install_args: python
           experimental: true
-          version: 2026.12.12
+          version: 2026.12.13
       - name: Show the state and the tag changes
         if: inputs.dry_run
         run: python3 -B .github/scripts/promote.py promote "$COMMIT"
@@ -70,7 +70,7 @@ jobs:
         with:
           install_args: python
           experimental: true
-          version: 2026.12.12
+          version: 2026.12.13
       - name: Push the proposal and link its pull request form
         run: |
           set -euo pipefail
