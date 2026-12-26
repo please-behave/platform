@@ -44,6 +44,8 @@ Stop all ledger instances and start them with the new value. Days that are alrea
 | `GATEWAY_RATE_LIMIT_PER_MINUTE` | `60` | Requests per minute for each key or repository, counted by each instance. | `120` |
 | `GATEWAY_MAX_BODY_BYTES` | `1048576` | Largest request in bytes. | `2097152` |
 | `GATEWAY_REQUEST_TIMEOUT_MS` | `30000` | Longest request in milliseconds, including the answer of the ledger. | `60000` |
+| `GATEWAY_BUFFER_MAX_BYTES` | `67108864` | From platform-2: how many bytes of results each instance holds while the [ledger is unavailable](how-it-runs.md#when-the-ledger-is-unavailable). `0` turns this off. | `134217728` |
+| `GATEWAY_BUFFER_MAX_AGE_SECONDS` | `3600` | From platform-2: after how many seconds the gateway gives up a held result, at most `43200`. | `7200` |
 | `GATEWAY_BIND_ADDR` | `0.0.0.0:8080` | Address and port to listen on. | `0.0.0.0:9000` |
 | `GATEWAY_LOG` | `info` | [Log filter](logs-and-troubleshooting.md#choose-what-is-logged). | `gateway=debug` |
 

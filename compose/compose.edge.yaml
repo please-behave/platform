@@ -37,6 +37,7 @@ services:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
+    stop_grace_period: 30s
     networks: [private]
 
   gateway:
@@ -49,6 +50,7 @@ services:
     ports:
       - "127.0.0.1:${GATEWAY_HOST_PORT:-8080}:8080"
     restart: unless-stopped
+    stop_grace_period: 40s
     networks: [default, private]
 
   cockpit:
@@ -65,6 +67,7 @@ services:
     ports:
       - "127.0.0.1:${COCKPIT_HOST_PORT:-8081}:8080"
     restart: unless-stopped
+    stop_grace_period: 30s
     networks: [default, private]
 
   github-collector:

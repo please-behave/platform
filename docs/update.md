@@ -32,8 +32,9 @@ Order: **ledger, gateway, collector, cockpit, command lines.** For each step, wa
 1. Run the new ledger image once with `migrate`, as a job of its own. If it fails, stop here: nothing has been replaced and the old ledger continues to work.
 2. Start one new ledger next to the old ones. Send traffic to it when `/readyz` succeeds.
 3. Stop one old ledger with `SIGTERM`. It finishes its requests. Repeat steps 2 and 3 for the others.
-4. Replace gateway, collector and cockpit in the same way. The collector may stop and start again.
-5. Update the command line in repositories and workflows when it is outside the range of the state.
+4. Check that the last line about buffering in the log of each gateway is `buffering ended`, or that there is none. Otherwise it still [holds results](how-it-runs.md#when-the-ledger-is-unavailable), which a replacement can lose.
+5. Replace gateway, collector and cockpit in the same way. The collector may stop and start again.
+6. Update the command line in repositories and workflows when it is outside the range of the state.
 
 Do not let the runtime replace the ledger before `migrate` has succeeded. Otherwise, when the migration fails, no ledger is left. In a runtime that updates everything at once, make `migrate` a separate job before it.
 

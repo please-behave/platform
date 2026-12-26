@@ -52,9 +52,28 @@ There is no address for metrics. These signs cover the service:
 | Any line of level `ERROR` | A service cannot do its work. |
 | The [health command of the collector](how-it-runs.md#health) | It fails when a scope has not reached the ledger for too long, for example because a token has expired. |
 | Lines of level `WARN` from the collector | A token lacks a permission or has expired. |
-| Many answers `502`, `503` or `504` of the gateway | Results are lost: Git hooks do not repeat a delivery. |
+| `buffering began` in the log of the gateway | The ledger is unavailable. See [below](#the-gateway-holds-results). |
+| `delivery lost` in the log of the gateway, or many answers `502`, `503` or `504` | Results are lost: Git hooks do not repeat a delivery. |
 | Size and connections of the database | The ledger deletes nothing. |
 | Age of the last [backup](backup.md) | |
+
+## The gateway holds results
+
+From platform-2, the gateway [holds results](how-it-runs.md#when-the-ledger-is-unavailable) while the ledger is unavailable. These lines tell you about it:
+
+| Line | Meaning |
+| --- | --- |
+| `buffering began` | The gateway holds results. `reason` says why. Check the ledger, and do not restart the gateway. |
+| `buffering ended` | It holds none any more. `passed_on` counts those the ledger took. |
+| `delivery lost` | It gave up one result. `reason` says why, and the [ID](#follow-one-request) is that of the sender. |
+
+| Reason of a loss | What to do |
+| --- | --- |
+| `delivery_expired` | The ledger was away longer than `GATEWAY_BUFFER_MAX_AGE_SECONDS`. |
+| `delivery_refused` | Look into the log of the ledger with the ID. |
+| `gateway_stopped` | The gateway was stopped while the ledger was unavailable. |
+
+Run the CI of the newest commit again in the repositories concerned. Results of Git hooks cannot be repeated.
 
 ## A sender is refused
 
@@ -71,7 +90,7 @@ The answer of the gateway and the log line of the same request say why.
 | `413` | `body_too_large` | Raise `GATEWAY_MAX_BODY_BYTES`. |
 | `429` | `rate_limited` | Wait, or raise `GATEWAY_RATE_LIMIT_PER_MINUTE`. |
 | `502` | `ledger_unexpected_response` | Look into the log of the ledger. Often gateway and ledger are not of the same state. |
-| `503` | `ledger_unreachable` | Check the ledger and `GATEWAY_LEDGER_URL`. |
+| `503` | `ledger_unreachable` | Check the ledger and `GATEWAY_LEDGER_URL`. For the result of a run, the [memory of the gateway](#the-gateway-holds-results) is full or turned off. |
 | `503` | `signing_keys_unavailable` | The gateway cannot read GitHub's keys. Check its way to `token.actions.githubusercontent.com`. |
 | `504` | `ledger_timeout` | The ledger is too slow. Check the database. |
 

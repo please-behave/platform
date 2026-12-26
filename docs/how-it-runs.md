@@ -50,13 +50,24 @@ Ledger, gateway and cockpit may start in any order. When the ledger is not ready
 ### Several instances
 
 - **Ledger:** All instances share the database. Each opens up to ten connections; plan the connection limit of PostgreSQL accordingly.
-- **Gateway:** Every instance needs the same settings. The rate limit counts per instance.
+- **Gateway:** Every instance needs the same settings. The rate limit counts per instance, and each instance holds its own results while the ledger is unavailable.
 - **Cockpit:** Every instance needs the same `COCKPIT_COOKIE_KEY`. Sessions live in the browser, so requests may go to any instance.
 - **Collector:** Instances do not coordinate. A second one repeats every request to GitHub and gains nothing. A short outage does no harm: stored access is valid for 24 hours, and the cockpit reports an outdated repository list only after one hour.
 
+### When the ledger is unavailable
+
+From platform-2, the gateway holds results in its memory while the ledger does not take them, and passes them on in the order they arrived. Before, they were lost.
+
+- **Held:** the results of runs, and what a push reports about its commits.
+- **Not held:** registrations, releases and deployments. They fail at once, and their workflow has to run again.
+- **Limits:** 64 MiB and one hour for each instance, see [Settings](settings.md#gateway). When the memory is full, the gateway refuses new results with `503`.
+- **Lost:** what an instance still holds when it ends. Do not restart the gateway while the ledger is unavailable.
+
+The gateway answers `202` for a result it holds. The command line reports it as accepted from version 4.8.0. Older ones print a warning although nothing is lost, and with `publish-required` the job fails.
+
 ### Stop
 
-All services stop on `SIGTERM`. Ledger and gateway finish running requests, the cockpit waits at most ten seconds for them. Give them 30 seconds before you force an end.
+All services stop on `SIGTERM`. Ledger and gateway finish running requests, the cockpit waits at most ten seconds for them. From platform-2, the gateway then tries for up to five seconds to pass on the results it holds. Give it 40 seconds before you force an end, and the others 30.
 
 ## The network
 
