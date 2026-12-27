@@ -83,7 +83,8 @@ class Reads:
         bindings = cast("dict[str, list[dict[str, dict[str, str]]]]", self._read("/v1/policy-bindings", SCOPE, ""))["bindings"]
         registration = {**POLICY, "registration": bindings[0]["registration"]["registration"]}
         self.reads["/v1/policy-registrations/detail"] = (registration, "assignments")
-        documented = {route for path in contracts.glob("*.md") for route in ROUTE.findall(path.read_text(encoding="utf-8"))}
+        text = "".join(path.read_text(encoding="utf-8") for path in contracts.glob("*.md"))
+        documented = {route[1] for route in ROUTE.finditer(text)}
         missing = documented - {route.replace(newest, "{id}") for route in self.reads}
         problems = [f"{route} is a new route that this test does not read" for route in sorted(missing)]
         for route, (query, expected) in self.reads.items():
