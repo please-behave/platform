@@ -7,6 +7,8 @@ context: >-
   between them filled new tables, and columns that version 2 still writes
   are to be removed after 3.0.0 without a new major version.
 decision: >-
+  Superseded by DEC-0006.
+
   The unit of an update is the platform state. An update from the directly
   preceding state is tested and works without downtime. States may be skipped,
   except stops. A state is a stop when it is the first that no longer uses

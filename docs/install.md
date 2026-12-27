@@ -13,20 +13,23 @@ You need
 - a reverse proxy or load balancer with HTTPS and two host names, here `gateway.example.org` and `cockpit.example.org`;
 - on GitHub, the right to create an OAuth app and a token for the accounts whose repositories you want to see.
 
-Take the image references from the newest [platform state](platform-states.md). Its release has a file `images.env` that names all four images by digest. Download it and load it into your shell, because the commands of this guide use its variables:
+Choose the newest [platform version](https://github.com/please-behave/platform/releases). All four images carry its number as a tag. The commands of this guide use these variables:
 
 ```sh
-set -a; . ./images.env; set +a
-echo "$LEDGER_IMAGE" "$GATEWAY_IMAGE" "$COCKPIT_IMAGE" "$GITHUB_COLLECTOR_IMAGE"
+PLATFORM=1.0.0
+LEDGER_IMAGE=ghcr.io/please-behave/ledger:$PLATFORM-platform
+GATEWAY_IMAGE=ghcr.io/please-behave/gateway:$PLATFORM-platform
+COCKPIT_IMAGE=ghcr.io/please-behave/cockpit:$PLATFORM-platform
+GITHUB_COLLECTOR_IMAGE=ghcr.io/please-behave/github-collector:$PLATFORM-platform
 ```
 
-Always run the four images of one state.
+Always run the four images of one [platform version](versions.md), and write their complete names into your files, so that [Renovate or Dependabot](automatic-updates.md) can update them.
 
 ## 2. Create the database
 
 For production, use a PostgreSQL that does not run in a container: a managed service or an installed server. All data of Please Behave is in this one database, and it lives much longer than any container. Backups, restores to a point in time, major upgrades and failover are solved there, while a container leaves them to you. The database in the Compose file is for trying out.
 
-Use PostgreSQL 17 or later. The tests of the ledger run on 17, the [compatibility test](platform-states.md#edge) on 19. No extension is needed.
+Use PostgreSQL 17 or later. The [tests](versions.md#what-is-tested) run on 17 and on 19. No extension is needed.
 
 Create a password and, as an administrator of the server, a role and a database that belongs to it:
 
@@ -82,6 +85,7 @@ First decide [who may send](admit-senders.md). For CI on GitHub you need two var
 | Image | `$GATEWAY_IMAGE` |
 | Set | `GATEWAY_LEDGER_URL=http://ledger:8080`, and at least one way to admit senders |
 | Secret | none in clear text; `GATEWAY_API_KEYS` holds only hashes |
+| Volume | Recommended: a directory for `GATEWAY_BUFFER_DIRECTORY`, one per instance. Without it, results are lost when the gateway ends while the ledger is away. |
 | Network | Reaches the ledger and, for CI, `token.actions.githubusercontent.com`. Reached by the proxy. |
 | Health | `/usr/local/bin/gateway healthcheck` or `/readyz` |
 
@@ -131,5 +135,5 @@ Connect one repository, as [Admit senders](admit-senders.md) and the [user docum
 - Set up a daily [backup](backup.md) and restore it once.
 - Collect the logs of all four services and [watch a few things](logs-and-troubleshooting.md#what-to-watch).
 - Write down when the token of the collector expires. Without it, nobody can sign in a day later.
-- Subscribe to the [releases](https://github.com/please-behave/platform/releases) of this repository to learn about new states.
+- Subscribe to the [releases](https://github.com/please-behave/platform/releases) of this repository to learn about new versions.
 - Check from outside your private network that the ledger and the database cannot be reached.

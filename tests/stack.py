@@ -17,6 +17,7 @@ from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent.parent
+EDGE = ROOT / "compose/compose.edge.yaml"
 SETTINGS = ROOT / "compose/example.env"
 API_KEY = (ROOT / "compose/example-key.txt").read_text(encoding="utf-8").strip()
 COMPONENTS = ("ledger", "gateway", "github-collector", "cockpit")
@@ -125,11 +126,11 @@ def send(url: str, body: object = None, headers: dict[str, str] | None = None) -
 class Stack:
     """An installation of its own, removed with its data at the end."""
 
-    def __init__(self, images: Images, *overrides: str) -> None:
-        """Render the edge Compose file with the given images."""
+    def __init__(self, images: Images, *overrides: str, compose: Path = EDGE) -> None:
+        """Render the Compose file with the given images."""
         self.directory: Path = Path(tempfile.mkdtemp(prefix="please-platform-"))
         self.project: str = re.sub(r"[^a-z0-9-]", "", self.directory.name.lower())
-        self.template: str = (ROOT / "compose/compose.edge.yaml").read_text(encoding="utf-8")
+        self.template: str = compose.read_text(encoding="utf-8")
         self.overrides: tuple[str, ...] = overrides
         self.files: list[Path] = []
         self.follower: subprocess.Popen[bytes] | None = None

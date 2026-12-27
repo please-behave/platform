@@ -16,6 +16,7 @@ OWNER = "example-team"
 ADMINISTRATOR, READER, STRANGER = 101, 102, 103
 
 
+# @verifies REQ-0003
 def check(images: Images) -> None:
     """Run the whole test."""
     shop = Repository(1, "shop", {ADMINISTRATOR: "admin", READER: "pull"})

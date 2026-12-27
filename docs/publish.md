@@ -1,36 +1,55 @@
-# Publish a platform state
+# Publish a platform version
 
 This page is for maintainers of this repository. To operate Please Behave, you do not need it.
 
-## Prepare once
+The workflow **Release** does everything. It runs every Monday at 02:17 (Berlin), takes the newest release of each component, [tests](versions.md#what-is-tested) them together, sets the four image tags and publishes the release. When no component changed, it ends without a version. GitHub sends a mail when it fails.
 
-Only a maintainer can change these settings, and each has to be done before the first state.
+## Start it by hand
 
-1. **Package access.** In the settings of each of the packages `ledger`, `gateway`, `cockpit` and `github-collector`, open "Manage Actions access", add this repository and give it the role *Write*. The workflow moves the image tag with the token of its own run and needs no personal token. *Write* allows it to overwrite any tag of these packages, but not to delete a package or to change permissions.
-2. **Immutable releases.** Enable them in the settings of this repository. Without them, a published state can still be changed.
-3. **Renovate.** Enable it for this repository, or edge stays as it is.
+Choose **Run workflow** on `main`. Without inputs it does the same as on Monday.
 
-## Publish
-
-1. Run the edge versions of a commit on `main` in a real installation.
-2. Check `stop` in [`state/settings.json`](../state/settings.json) at that commit, see [DEC-0003](../why/decisions/DEC-0003.yaml).
-3. Start the workflow **Promote** on `main` with that commit. `dry_run` is on: the job summary shows the manifest, the release notes and the tag changes.
-4. Start it again with `dry_run` off.
-5. Open the link in the summary of the job "Propose the state as the previous one". It leads to the filled pull request form for the branch `adopt/platform-N` that the workflow pushed. Create the pull request and merge it. It makes the state the previous one of the compatibility test and the default of `compose.platform.yaml`, and sets `stop` back. Checks start as usual, because a person opens the pull request.
-6. Where the state changes how something works, add a note "from platform-N" to the page in question.
-
-The workflow refuses a commit that is not on `main`, has no successful compatibility test, or is older than the newest state.
+| Input | Use |
+| --- | --- |
+| `dry_run` | Do everything except publishing. The summary shows the version, its notes and its tags. |
+| `versions` | Hold components back, for example `ledger=4.2.0`, down to the versions of the last platform version. |
+| `at_least` | Publish without a new component, for example after a correction of the Compose file, or raise the number further. |
 
 ## When it fails
 
-The release comes first, then the image tags follow one by one. If a tag cannot be moved, the run fails and names the images that already carry the new state. Start the workflow again for the same commit: it completes the tags and creates no second release. As long as the state is not adopted, it also shows the link again, without a second branch.
+| What is red | What to do |
+| --- | --- |
+| "Compose the version" | The summary names the reason. |
+| One test, and the reason is outside, such as the registry | "Re-run failed jobs". The other tests keep their result. |
+| One test, because a component is broken | Release a repaired component and start a new run. Until then, hold it back with `versions`. |
+| One test, because the test is wrong | Correct it on `main` and start a **new** run. A repeated one uses the old test. |
+| "Publish the version" | "Re-run failed jobs", or wait for the next run. Both finish the same version. |
 
-A published state cannot be corrected. Publish the next one instead.
+A version that is not finished exists as a draft. The next run finishes it before anything else and takes no inputs meanwhile. If its images turn out to be broken, delete the draft: the following version skips the number.
 
-## Create the manifest by hand
+Never delete a published version, its Git tag or an image tag.
 
-```sh
-python3 .github/scripts/platform_state.py 1 build
+## Withdraw a version
+
+1. Mark the release as a pre-release, add "(withdrawn, use X.Y.Z)" to its title and the reason to its notes. Updates are then no longer tested from it.
+2. Add a line to [Withdrawn versions](versions.md#withdrawn-versions), and let the [preset](../renovate/operators.json) skip it with `allowedVersions`.
+3. Add the broken component to [`blocked.json`](../state/blocked.json), for example `["ledger 4.3.0"]`, so that no run takes it again.
+4. Release a repaired component and start the workflow.
+
+## When a new CLI breaks something
+
+Renovate proposes each new CLI in [`cli.json`](../state/cli.json), and the workflow **Interfaces** lets it report to the published platform versions. When one fails although the change is intended, add a limit to `cli.json` and to the [table](versions.md#cli):
+
+```json
+{ "minimum": "4.9.0", "tested": "5.0.0", "limits": [{ "platform": "1.3.0", "before": "5.0.0" }] }
 ```
 
-This writes `platform.json` and `images.env` for the current edge versions to the folder `build`. It reads the API versions and the last migration from the component releases with the GitHub CLI. The command line range and `stop` come from [`state/settings.json`](../state/settings.json). Set `stop` as [DEC-0003](../why/decisions/DEC-0003.yaml) describes.
+It says: platform versions up to 1.3.0 work with a CLI before 5.0.0.
+
+## Try versions without publishing
+
+The workflow **Interfaces** runs the same tests for any versions. `versions` and `update_from` take component versions such as `ledger=4.1.0`; components you leave out are the newest.
+
+## Prepare once
+
+1. **Package access.** In the settings of each of the packages `ledger`, `gateway`, `cockpit` and `github-collector`, open "Manage Actions access", add this repository and give it the role *Write*.
+2. **Immutable releases.** Enable them in the settings of this repository.

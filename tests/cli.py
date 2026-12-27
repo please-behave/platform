@@ -14,6 +14,7 @@ from stack import Images, Stack, TestedVersionsError, expect, load, run, step, w
 CHECKS = "select count(*) from attestations where 'check' = any(execution_points)"
 
 
+# @verifies REQ-0003
 def check(images: Images, program: str) -> None:
     """Run the whole test."""
     with tempfile.TemporaryDirectory() as directory, Stack(images, IDENTITY) as stack:

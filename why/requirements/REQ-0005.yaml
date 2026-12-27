@@ -1,0 +1,19 @@
+id: REQ-0005
+name: Publication of a Platform Version
+area: versions
+description: >-
+  Publishing must begin only after all tests of the same run have passed, with
+  exactly the tested images. It must check all four tags before it sets the
+  first one and must never replace a tag. After an interruption at any point,
+  repeating the job or the next run must finish the same version, and a version
+  that is not finished must come before a new one. A number whose tags are
+  taken must be skipped. A run must be refused when another version was
+  published since it began. It must be possible to run everything without
+  publishing. The workflow must use no credential other than the token of its
+  own run.
+rationale: >-
+  Four tags and a release cannot appear in one moment, so every state in
+  between has to be harmless and has to lead to the complete version. A powerful
+  personal token would endanger every package.
+decisions:
+  - DEC-0005

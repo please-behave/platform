@@ -4,8 +4,10 @@ This repository has two Compose files. They describe the same installation and d
 
 | File | Images | Use |
 | --- | --- | --- |
-| [`compose.platform.yaml`](../compose/compose.platform.yaml) | The newest [platform state](platform-states.md) | An installation that lasts |
-| [`compose.edge.yaml`](../compose/compose.edge.yaml) | [Edge](platform-states.md#edge) | [Trying out](try-it.md) |
+| [`compose.platform.yaml`](../compose/compose.platform.yaml) | A [platform version](versions.md) | An installation that lasts |
+| [`compose.edge.yaml`](../compose/compose.edge.yaml) | [Edge](versions.md#edge) | [Trying out](try-it.md) |
+
+Each [release](https://github.com/please-behave/platform/releases) also carries its own as `compose.yaml`. Take that one for your installation.
 
 They are an example of what [Install](install.md) describes, on one machine and with PostgreSQL in a container. For production, use a [database outside](#extend-the-files).
 
@@ -24,10 +26,10 @@ COCKPIT_COOKIE_KEY=
 
 All of them are required. `LEDGER_DATABASE_PASSWORD` exists only in these files, which build the URL of the database from it. Use only letters and digits. The scopes and tokens of the collector go into a second file, `.env.collector`.
 
-Put `images.env` of the state next to them. The commands on this page read these variables from your shell:
+The commands on this page read these variables from your shell:
 
 ```sh
-export COMPOSE_FILE=compose.platform.yaml COMPOSE_ENV_FILES=settings.env,images.env COMPOSE_PROFILES=collector
+export COMPOSE_FILE=compose.yaml COMPOSE_ENV_FILES=settings.env COMPOSE_PROFILES=collector
 docker compose up -d --wait
 ```
 
@@ -35,7 +37,7 @@ This starts PostgreSQL, runs `migrate` and then starts the services. The gateway
 
 ## Extend the files
 
-The files pass on only the variables above. Set others in a file of your own, for example `compose.local.yaml`, and add it with `COMPOSE_FILE=compose.platform.yaml:compose.local.yaml`. This one admits CI, sets the time zone and uses a PostgreSQL outside:
+The files pass on only the variables above. Set others in a file of your own, for example `compose.local.yaml`, and add it with `COMPOSE_FILE=compose.yaml:compose.local.yaml`. This one admits CI, sets the time zone and uses a PostgreSQL outside:
 
 ```yaml
 services:
@@ -60,28 +62,16 @@ Add `LEDGER_DATABASE_URL` to `settings.env`. `LEDGER_DATABASE_PASSWORD` must the
 
 ## Update
 
-Read [Update](update.md) first. Replace `images.env` with the one of the new state, then:
+Read [Update](update.md) first. Put the new tags into the file, then:
 
 ```sh
 docker compose pull
-docker compose run --rm migrate migrate --check
-docker compose run --rm migrate && docker compose up -d
+docker compose up -d
 ```
 
-`migrate` runs while the old ledger works. If it fails, nothing has been replaced. Afterwards Compose replaces the services, and each is away for about a second.
+Compose stops the services that change, runs `migrate` and starts the new ones. The gateway does not wait for the ledger. If `migrate` fails, only the ledger and the collector stay away; repair the cause and run the command again.
 
-**Never update with `docker compose up -d` alone.** It runs `migrate` too, but removes the old ledger first: when the migration fails, no ledger runs.
-
-To replace the ledger without that second, start a second one before the others:
-
-```sh
-docker compose run --rm migrate
-docker compose up -d --no-deps --no-recreate --scale ledger=2 ledger
-```
-
-Wait until the new container is ready, remove the old one with `docker stop` and `docker rm`, then update the rest with `docker compose up -d --no-deps gateway github-collector cockpit`. Gateway and cockpit publish a port of the machine, so only one container of each can run.
-
-For the way back, put the old `images.env` in place and leave `migrate` out. `--no-deps` is necessary for that: an old `migrate` refuses a newer database, and Compose would then start no ledger.
+For the way back, put the old tags in place and leave `migrate` out, because an old one refuses a newer database:
 
 ```sh
 docker compose up -d --no-deps ledger gateway github-collector cockpit

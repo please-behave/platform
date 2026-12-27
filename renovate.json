@@ -6,7 +6,8 @@
   "extends": [
     "config:best-practices",
     "github>christianpflugradt/repository-catalog:renovate-governor",
-    "github>christianpflugradt/repository-catalog:renovate-content-aware"
+    "github>christianpflugradt/repository-catalog:renovate-content-aware",
+    "github>please-behave/platform//renovate/operators"
   ],
   "lockFileMaintenance": {
     "enabled": true,
@@ -63,25 +64,32 @@
       "ignoreTests": false
     },
     {
-      "description": "The newest CLI of the supported range joins the edge proposal",
+      "description": "The newest CLI is merged only after it reported to every published platform version",
       "matchPackageNames": [
         "please-behave/cli"
       ],
       "matchFileNames": [
-        "state/settings.json"
+        "state/cli.json"
       ],
-      "groupName": "edge",
-      "separateMajorMinor": false
+      "groupName": "newest CLI",
+      "separateMajorMinor": false,
+      "minimumReleaseAge": "0 days",
+      "automerge": true,
+      "automergeType": "pr",
+      "ignoreTests": false
     },
     {
-      "description": "The platform images change only with a promoted state",
+      "description": "Our own platform Compose file takes each version like an operator with the preset does",
       "matchPackageNames": [
         "ghcr.io/please-behave/**"
       ],
       "matchFileNames": [
         "compose/compose.platform.yaml"
       ],
-      "enabled": false
+      "minimumReleaseAge": "0 days",
+      "automerge": true,
+      "automergeType": "pr",
+      "ignoreTests": false
     },
     {
       "description": "A PostgreSQL major version needs a data migration",
@@ -97,12 +105,12 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "Track the newest CLI of the supported range",
+      "description": "Track the newest CLI",
       "managerFilePatterns": [
-        "/^state/settings\\.json$/"
+        "/^state/cli\\.json$/"
       ],
       "matchStrings": [
-        "\"to\":\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+        "\"tested\":\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
       ],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "please-behave/cli",

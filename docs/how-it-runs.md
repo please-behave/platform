@@ -15,7 +15,7 @@ You need all four for the complete product. Rules, Git hooks and local reports w
 
 ## The containers
 
-The images are `ghcr.io/please-behave/ledger`, `gateway`, `cockpit` and `github-collector`, for `linux/amd64` and `linux/arm64`. Which versions belong together is in a [platform state](platform-states.md).
+The images are `ghcr.io/please-behave/ledger`, `gateway`, `cockpit` and `github-collector`, for `linux/amd64` and `linux/arm64`. Which versions belong together is in a [platform version](versions.md).
 
 | | Ledger | Gateway | Cockpit | GitHub collector |
 | --- | --- | --- | --- | --- |
@@ -26,9 +26,9 @@ The images are `ghcr.io/please-behave/ledger`, `gateway`, `cockpit` and `github-
 | Must run before it | PostgreSQL and `migrate` | nothing | nothing | nothing |
 | Is useful only with | PostgreSQL | ledger | ledger, collector | ledger |
 | Instances | one or more | one or more | one or more | exactly one |
-| Keeps data | in PostgreSQL | no | no | no |
+| Keeps data | in PostgreSQL | results that wait for the ledger | no | no |
 
-All settings are [environment variables](settings.md). There is no configuration file and no volume. The images contain only the program and no shell, run as the user 65532, which is not root, and also start with a read-only file system and without Linux capabilities.
+All settings are [environment variables](settings.md). There is no configuration file. Only the gateway can use a volume, for the results it [holds](#when-the-ledger-is-unavailable). The images contain only the program and no shell, run as the user 65532, which is not root, and also start with a read-only file system and without Linux capabilities.
 
 ### Health
 
@@ -50,24 +50,24 @@ Ledger, gateway and cockpit may start in any order. When the ledger is not ready
 ### Several instances
 
 - **Ledger:** All instances share the database. Each opens up to ten connections; plan the connection limit of PostgreSQL accordingly.
-- **Gateway:** Every instance needs the same settings. The rate limit counts per instance, and each instance holds its own results while the ledger is unavailable.
+- **Gateway:** Every instance needs the same settings. The rate limit counts per instance, and each instance holds its own results while the ledger is unavailable, so each needs a directory of its own.
 - **Cockpit:** Every instance needs the same `COCKPIT_COOKIE_KEY`. Sessions live in the browser, so requests may go to any instance.
 - **Collector:** Instances do not coordinate. A second one repeats every request to GitHub and gains nothing. A short outage does no harm: stored access is valid for 24 hours, and the cockpit reports an outdated repository list only after one hour.
 
 ### When the ledger is unavailable
 
-From platform-2, the gateway holds results in its memory while the ledger does not take them, and passes them on in the order they arrived. Before, they were lost.
+The gateway holds results while the ledger does not take them, and passes them on in the order they arrived. With [`GATEWAY_BUFFER_DIRECTORY`](settings.md#gateway) on a volume they also survive a restart of the gateway.
 
 - **Held:** the results of runs, and what a push reports about its commits.
-- **Not held:** registrations, releases and deployments. They fail at once, and their workflow has to run again.
-- **Limits:** 64 MiB and one hour for each instance, see [Settings](settings.md#gateway). When the memory is full, the gateway refuses new results with `503`.
-- **Lost:** what an instance still holds when it ends. Do not restart the gateway while the ledger is unavailable.
+- **Not held:** registrations, releases and deployments. They fail at once. The command line repeats them for `retry_seconds`, otherwise their workflow has to run again.
+- **Limits:** 64 MiB and one hour for each instance, see [Settings](settings.md#gateway). The Compose files set twelve hours. When the space is full, the gateway refuses new results with `503`.
+- **Lost:** without a directory, what an instance still holds when it ends. Do not restart such a gateway while the ledger is unavailable.
 
-The gateway answers `202` for a result it holds. The command line reports it as accepted from version 4.8.0. Older ones print a warning although nothing is lost, and with `publish-required` the job fails.
+The gateway answers `202` for a result it holds.
 
 ### Stop
 
-All services stop on `SIGTERM`. Ledger and gateway finish running requests, the cockpit waits at most ten seconds for them. From platform-2, the gateway then tries for up to five seconds to pass on the results it holds. Give it 40 seconds before you force an end, and the others 30.
+All services stop on `SIGTERM`. Ledger and gateway finish running requests, the cockpit waits at most ten seconds for them. The gateway then tries for up to five seconds to pass on the results it holds. Give it 40 seconds before you force an end, and the others 30.
 
 ## The network
 

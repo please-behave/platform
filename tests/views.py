@@ -33,14 +33,13 @@ class Reads:
         today = datetime.now(UTC).date()
         rule = {f"rule_{name}": value for name, value in RULE.items()}
         rule_set = {f"rule_set_{name}": value for name, value in RULE_SET.items()}
-        moments = {"from": f"{today - timedelta(days=1)}T00:00:00Z", "to": f"{today + timedelta(days=1)}T00:00:00Z"}
         days = {"from": str(today - timedelta(days=1)), "to": str(today)}
         period = {"all": "true", **days}
         repository = {"repository": SOURCE}
         at_commit = {**repository, "commit": commit}
         self.reads: dict[str, tuple[dict[str, str], str]] = {
             "/v1/attestations": ({}, commit),
-            "/v1/attestations/count": (moments, "total"),
+            "/v1/attestations/count": (days, "total"),
             "/v1/attestations/newest-by-point": (repository, commit),
             "/v1/commits/detail": (at_commit, commit),
             "/v1/commits/pushes": (at_commit, "refs/heads/main"),
@@ -107,6 +106,7 @@ class Reads:
         return answer.json()
 
 
+# @verifies REQ-0003
 def check(images: Images, program: str, contracts: Path, override: str) -> None:
     """Run the whole test."""
     repository = Repository(1, NAME, {VIEWER: "admin"})

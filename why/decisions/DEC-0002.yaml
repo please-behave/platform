@@ -6,6 +6,8 @@ context: >-
   with several instances. Compose can run it through the dependencies of the
   service, but then removes the old ledger before the migration has succeeded.
 decision: >-
+  Superseded by DEC-0006.
+
   Every documented update runs `ledger migrate` of the new version once, as a
   step of its own, and replaces instances only after it succeeded. The
   documentation never offers `docker compose up -d` alone as an update.

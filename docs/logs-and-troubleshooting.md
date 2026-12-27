@@ -59,11 +59,11 @@ There is no address for metrics. These signs cover the service:
 
 ## The gateway holds results
 
-From platform-2, the gateway [holds results](how-it-runs.md#when-the-ledger-is-unavailable) while the ledger is unavailable. These lines tell you about it:
+The gateway [holds results](how-it-runs.md#when-the-ledger-is-unavailable) while the ledger is unavailable. These lines tell you about it:
 
 | Line | Meaning |
 | --- | --- |
-| `buffering began` | The gateway holds results. `reason` says why. Check the ledger, and do not restart the gateway. |
+| `buffering began` | The gateway holds results. `reason` says why. Check the ledger. Without `GATEWAY_BUFFER_DIRECTORY`, do not restart the gateway. |
 | `buffering ended` | It holds none any more. `passed_on` counts those the ledger took. |
 | `delivery lost` | It gave up one result. `reason` says why, and the [ID](#follow-one-request) is that of the sender. |
 
@@ -71,7 +71,7 @@ From platform-2, the gateway [holds results](how-it-runs.md#when-the-ledger-is-u
 | --- | --- |
 | `delivery_expired` | The ledger was away longer than `GATEWAY_BUFFER_MAX_AGE_SECONDS`. |
 | `delivery_refused` | Look into the log of the ledger with the ID. |
-| `gateway_stopped` | The gateway was stopped while the ledger was unavailable. |
+| `gateway_stopped` | The gateway was stopped while the ledger was unavailable, without `GATEWAY_BUFFER_DIRECTORY`. |
 
 Run the CI of the newest commit again in the repositories concerned. Results of Git hooks cannot be repeated.
 
@@ -84,13 +84,13 @@ The answer of the gateway and the log line of the same request say why.
 | `401` | only in the log | See below. |
 | `403` | `oidc_required`, `execution_point_not_allowed` | The sender used a key for something that only CI may send, see [Admit senders](admit-senders.md). |
 | `403` | `repository_mismatch`, `source_mismatch` | A workflow reports about a repository other than its own. |
-| `400` | `invalid_json`, `invalid_document`, `target_unregistered` | The sender has to correct it. If it is not their mistake, check that their command line is in the [range of your state](platform-states.md). |
+| `400` | `invalid_json`, `invalid_document`, `target_unregistered` | The sender has to correct it. If it is not their mistake, check that their command line is in the [range of your version](versions.md#cli). |
 | `408` | `request_timeout` | The request took too long to arrive. Check the network, or raise `GATEWAY_REQUEST_TIMEOUT_MS`. |
 | `409` | `release_conflict` | This release is already recorded with another commit. |
 | `413` | `body_too_large` | Raise `GATEWAY_MAX_BODY_BYTES`. |
 | `429` | `rate_limited` | Wait, or raise `GATEWAY_RATE_LIMIT_PER_MINUTE`. |
-| `502` | `ledger_unexpected_response` | Look into the log of the ledger. Often gateway and ledger are not of the same state. |
-| `503` | `ledger_unreachable` | Check the ledger and `GATEWAY_LEDGER_URL`. For the result of a run, the [memory of the gateway](#the-gateway-holds-results) is full or turned off. |
+| `502` | `ledger_unexpected_response` | Look into the log of the ledger. Often gateway and ledger are not of the same platform version. |
+| `503` | `ledger_unreachable` | Check the ledger and `GATEWAY_LEDGER_URL`. For the result of a run, the [space of the gateway](#the-gateway-holds-results) is full or turned off. |
 | `503` | `signing_keys_unavailable` | The gateway cannot read GitHub's keys. Check its way to `token.actions.githubusercontent.com`. |
 | `504` | `ledger_timeout` | The ledger is too slow. Check the database. |
 
@@ -152,7 +152,7 @@ printf %s "$PLEASE_GATEWAY_KEY" | openssl dgst -sha256
 | `github owner administrator read failed` | The token lacks **Members**. Nobody can bind policies. |
 | `github property read failed` | The token lacks **Custom properties**. |
 | `ledger delivery` with `request_failed` | The collector does not reach the ledger. It repeats the delivery. |
-| `ledger delivery` with `ledger_rejected` or `ledger_unexpected_status` | Look into the log of the ledger. Often the two are not of the same state. |
+| `ledger delivery` with `ledger_rejected` or `ledger_unexpected_status` | Look into the log of the ledger. Often the two are not of the same platform version. |
 
 "Rate limit" in `error` needs no action. The collector waits as long as GitHub asks and continues. If it happens often, raise the two intervals.
 

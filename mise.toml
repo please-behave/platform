@@ -4,7 +4,6 @@ include = [
   "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/open-source-software/mise.toml?ref=97636a0f60eedd4d1a87a9de017c255e522d6916",
   "git::https://github.com/why-first/why-rules.git//rulesets/why/mise.toml?ref=77c71338ad9044e15f82bdf3e41eceb5179d8641",
   "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/python/mise.toml?ref=a9929df34ea1f81a95adf58da3d499e9f6041ed6",
-  "git::https://github.com/christianpflugradt/repository-catalog.git//rulesets/shell/mise.toml?ref=f526ec0c81948f7c4b7e0257bbd72b98b11eadc8",
 ]
 
 [tools]
@@ -12,11 +11,11 @@ include = [
 python = "3.15.3"
 
 [tasks.format]
-description = "Format the repository's shell scripts"
-run = "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shfmt -w"
+description = "Format the Python sources"
+run = "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r ruff format --config .ruff.toml --no-cache --"
 
 [tasks.lint]
-description = "Format, then lint and type-check Python and shell sources"
+description = "Format, then lint and type-check the Python sources"
 run = [
   "mise run format",
   "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
@@ -26,7 +25,6 @@ project=$(mktemp -d) && trap 'rm -rf "$project"' EXIT
 printf '{"extends": "%s/pyrightconfig.json", "executionEnvironments": [{"root": "%s"}]}\n' "$PWD" "$PWD" > "$project/pyrightconfig.json"
 git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r basedpyright --project "$project" --pythonpath "$(command -v python3)" --warnings
 ''',
-  "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shellcheck --rcfile=.shellcheckrc --",
 ]
 
 [tasks.setup]

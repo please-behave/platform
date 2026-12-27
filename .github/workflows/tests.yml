@@ -1,0 +1,70 @@
+name: Tests
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: The images to test, with the fields of a platform.json
+        type: string
+        required: true
+      updates:
+        description: The versions to update from, as `platform_release.py` lists them
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  interface:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # The command line tool reports with the identity of this job
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Command line tool
+            command: cli.py target.json "$PROGRAM"
+          - name: GitHub sync and sign-in
+            command: github.py target.json
+          - name: Cockpit views
+            command: views.py target.json "$PROGRAM" contracts
+          - name: Cockpit views on ARM with the oldest PostgreSQL
+            runner: ubuntu-26.04-arm
+            command: views.py target.json "$PROGRAM" contracts tests/compose.oldest-postgres.yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Read the version of the command line tool
+        run: echo "CLI=$(jq -er .tested state/cli.json)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/test-setup
+        with:
+          target: ${{ inputs.target }}
+          cli: ${{ env.CLI }}
+      - name: Test
+        run: python3 -B tests/${{ matrix.command }}
+
+  update:
+    name: Update from ${{ matrix.update.start.name }} ${{ matrix.update.options }}
+    if: inputs.updates != '[]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        update: ${{ fromJSON(inputs.updates) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/test-setup
+        with:
+          target: ${{ inputs.target }}
+          start: ${{ toJSON(matrix.update.start) }}
+      - name: Test
+        run: python3 -B tests/update.py start.json target.json start-compose.yaml ${{ matrix.update.options }}

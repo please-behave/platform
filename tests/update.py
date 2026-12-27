@@ -1,7 +1,8 @@
 """Update a filled installation with the one command of the guide while deliveries arrive.
 
-python3 tests/update.py START TARGET [--failing-migration] [--and-back]
-START and TARGET are platform.json files. Only the image tags change, as Renovate and Dependabot do it.
+python3 tests/update.py START TARGET COMPOSE [--failing-migration] [--and-back]
+START and TARGET name the images like a platform.json, COMPOSE is the Compose file of START. Only its image tags change, as
+Renovate and Dependabot do it.
 """
 
 import http.client
@@ -9,6 +10,7 @@ import sys
 import threading
 import time
 import uuid
+from pathlib import Path
 from urllib.error import URLError
 
 from stack import API_KEY, COMPONENTS, Images, Stack, TestedVersionsError, load, run, send, step, wait_for
@@ -184,9 +186,10 @@ def change(stack: Stack, images: Images, number: int, *options: str) -> None:
     time.sleep(3)
 
 
-def update(start: Images, target: Images, *, failing: bool, back: bool) -> None:
+# @verifies REQ-0003
+def update(start: Images, target: Images, compose: Path, *, failing: bool, back: bool) -> None:
     """Run the whole update."""
-    with Stack(start, NO_RATE_LIMIT) as stack:
+    with Stack(start, NO_RATE_LIMIT, compose=compose) as stack:
         step("Start the previous versions and store data")
         if not stack.up():
             message = "The previous versions did not start"
@@ -243,5 +246,6 @@ def _held(traffic: Traffic) -> bool:
 
 
 if __name__ == "__main__":
-    first, second, *options = sys.argv[1:]
-    run(lambda: update(load(first), load(second), failing="--failing-migration" in options, back="--and-back" in options))
+    first, second, file, *options = sys.argv[1:]
+    failing, back = ("--failing-migration" in options, "--and-back" in options)
+    run(lambda: update(load(first), load(second), Path(file), failing=failing, back=back))

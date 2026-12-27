@@ -1,0 +1,27 @@
+id: DEC-0006
+name: An Update Is the Exchange of the Image Tags
+context: >-
+  why:DEC-0082 demands that an update needs no knowledge and no step by hand.
+  DEC-0002 asked operators to run the migration themselves and forbade the
+  plain command of Compose, and DEC-0003 let some states not be skipped.
+  Update tools change the image tags and know nothing of either.
+decision: |-
+  An operator updates by putting the tags of the new version in place and
+  letting the runtime exchange the containers. The migration runs on its own
+  before the new ledger starts.
+
+  Within a major version every version can be skipped. The way into a new major
+  version starts at the last version of the old one, after its background work
+  has ended.
+
+  The gateway does not depend on the ledger. It keeps results on disk while
+  the ledger is away, also when a migration fails. With one gateway, a few
+  seconds pass in which nobody answers. The senders bridge them by repeating
+  (why:DEC-0078).
+rationale: >-
+  This is what Renovate, Dependabot and `docker compose up -d` do anyway. A
+  migration as a separate step keeps the old ledger reading for longer, but
+  whoever forgets it has an outage, and with the buffer of the gateway no result
+  depends on it. A gap of seconds in the ledger was accepted for that. A second
+  gateway would close the last gap, but Compose cannot exchange one after the
+  other without a proxy in front.

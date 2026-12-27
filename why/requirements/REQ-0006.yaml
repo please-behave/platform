@@ -1,0 +1,14 @@
+id: REQ-0006
+name: Range of the CLI
+area: compatibility
+description: >-
+  The file state/cli.json must name the oldest CLI, the newest tested one and
+  every known upper limit. A new CLI version must be entered only after it
+  reported to one platform version for each gateway of the current major
+  version and to the last platform version before it, except those that a limit
+  excludes. The guide must show the range of every platform version.
+rationale: >-
+  Whoever updates the CLI has to know whether an older installation still takes
+  its reports.
+decisions:
+  - DEC-0007

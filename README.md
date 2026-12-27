@@ -17,7 +17,8 @@ This is the operation guide of Please Behave. It is for people who run the serve
 | Install newer versions | [Update](docs/update.md) |
 | Keep the data safe | [Backup](docs/backup.md) |
 | Find out why something does not work | [Logs and troubleshooting](docs/logs-and-troubleshooting.md) |
-| Know which versions belong together | [Platform states](docs/platform-states.md) |
+| Know which versions belong together | [Versions](docs/versions.md) |
+| Let Renovate or Dependabot propose them | [Automatic updates](docs/automatic-updates.md) |
 | Use the Compose files of this repository | [Docker Compose](docs/compose.md) |
 
 For a first installation, read [How it runs](docs/how-it-runs.md) and then follow [Install](docs/install.md). It leads to the other pages when you need them.
@@ -26,17 +27,13 @@ For a first installation, read [How it runs](docs/how-it-runs.md) and then follo
 
 This part is for maintainers. You do not need it to operate Please Behave.
 
-- [Publish a platform state](docs/publish.md)
+- [Publish a platform version](docs/publish.md)
 - [Why](why/README.md): the decisions and requirements behind the platform.
 
 Run `mise install` and `please sync --yes` once. Check the Compose files without starting anything:
 
 ```sh
-sh tests/compatibility.sh --config-only
+python3 tests/configuration.py
 ```
 
-[`tests/compatibility.sh`](tests/compatibility.sh) updates an installation with data from the [previous versions](tests/previous.env) to [edge](compose/compose.edge.yaml). It needs Docker, the images that `sh tests/compatibility.sh --images` lists, and two CLI executables from the [supported range](state/settings.json):
-
-```sh
-PLEASE_OLDEST=path/to/oldest/please PLEASE_NEWEST=path/to/newest/please sh tests/compatibility.sh
-```
+The workflow **Interfaces** runs all [tests](docs/versions.md#what-is-tested) for each change. They also run on your machine with Docker, see the first lines of each file in [`tests/`](tests).

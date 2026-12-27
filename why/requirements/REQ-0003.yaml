@@ -1,18 +1,28 @@
 id: REQ-0003
-name: Compatibility Test
+name: Tests of the Interfaces
 area: compatibility
-description: >-
-  The compatibility test must update an installation from the previous versions
-  to edge without a network connection of the services and with synthetic
-  credentials. It must prove that a backup can be restored, that the previous
-  ledger keeps serving during the migration, that no report is refused while
-  the ledger is exchanged, and that the cockpit serves the reports of the
-  oldest and the newest supported CLI and a bound policy after the update. It
-  must run for every change to the edge versions, the previous versions or the
-  test, and for every commit on main.
+description: |-
+  A set of versions counts as compatible when these tests pass with the real
+  images. Each must be a job of its own that can be repeated alone:
+
+  - The oldest supported CLI reports runs, a registration, a release and a
+    deployment, with a key and with the identity of the job. A report during an
+    outage of the ledger arrives later.
+  - The collector and the sign-in work against a stand-in for GitHub, also
+    after a repository was renamed.
+  - The cockpit answers every documented read and changes a policy binding, on
+    both processor architectures and with the oldest and the newest PostgreSQL.
+  - An installation of the last platform version and of the first one in the
+    major version is updated by the exchange of its tags while reports arrive.
+    No accepted report may be lost, also when the migration fails. Where the
+    way back is open, it is taken, and forward again.
+
+  They must use synthetic credentials and must run for every change to the edge
+  versions, the tests or the workflows, and before every publication. A failing
+  download must not look like a failing test.
 rationale: >-
-  Declared versions cannot show that components work together. The breaks so
-  far concerned policies and running old instances.
+  Declared versions cannot show that components work together. Separate jobs
+  show which interface broke, and a disturbed one does not repeat the others.
 decisions:
-  - DEC-0002
-  - DEC-0003
+  - DEC-0005
+  - DEC-0006

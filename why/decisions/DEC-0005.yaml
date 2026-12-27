@@ -1,0 +1,25 @@
+id: DEC-0005
+name: Platform Versions Come from the Newest Releases without a Person
+context: >-
+  A platform version that waits for a person to compose, test and announce it
+  appears rarely, and then contains many changes at once.
+decision: |-
+  A workflow composes a platform version every week from the newest release of
+  each component, tests it and publishes it when every test has passed. It
+  publishes nothing when no component changed. A maintainer can start the same
+  workflow at any time.
+
+  All four components move together. When one of them does not pass, nothing is
+  published until it is repaired or a maintainer holds it back by name.
+
+  The image tags are set before the release is published. An interrupted
+  publication is continued with the same images. A published version is never
+  deleted or replaced: a broken one is marked as withdrawn, and the next one
+  repairs it.
+rationale: >-
+  Small and regular steps are easier to test and to undo. Leaving out a failing
+  component automatically, the alternative, would let the workflow search for a
+  set that works and could hide a broken component for weeks. Publishing first
+  and tagging afterwards could leave a release that names images nobody can
+  load. The edge Compose file is no source, because it follows the components
+  only when its own pull request is merged.

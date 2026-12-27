@@ -1,0 +1,16 @@
+id: DEC-0007
+name: The Range of the CLI Has an Open End
+context: >-
+  The CLI is installed where developers and workflows are and is updated on
+  its own. A platform version is immutable, but which later CLI stops working
+  with it is unknown when it is published.
+decision: >-
+  A platform version fixes only the oldest CLI. A limit at the upper end is
+  added on the main branch when a CLI version appears that no longer works with
+  published platform versions. The newest CLI is tested against the published
+  versions of the current major version and the last one before it. Without a
+  limit in the list, every later CLI works.
+rationale: >-
+  Naming the newest CLI at the time of publication as the upper end, the
+  alternative, would call every later CLI unsupported although it works, and
+  would turn each CLI release into a reason for a platform version.

@@ -23,7 +23,7 @@ export COMPOSE_FILE=compose.edge.yaml COMPOSE_ENV_FILES=settings.env
 docker compose up -d --wait
 ```
 
-Every value in `example.env` is public and only good for trying. The commands on this page need the two exported variables, so stay in this shell. `compose.edge.yaml` names the newest versions that passed the [compatibility test](platform-states.md#edge).
+Every value in `example.env` is public and only good for trying. The commands on this page need the two exported variables, so stay in this shell. `compose.edge.yaml` names the newest versions that passed the [tests](versions.md#edge).
 
 `docker compose ps -a` now shows five containers. `migrate` has exited with 0: it prepared the database and is done. PostgreSQL and the ledger have no address on your machine; only the gateway and the cockpit do.
 

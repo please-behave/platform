@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Keeps an installation on the versions of the Please Behave platform",
+  "packageRules": [
+    {
+      "description": "All components change together, with the release notes of the platform. The registry gives no dates, so a waiting time must not hold the versions back",
+      "matchPackageNames": [
+        "ghcr.io/please-behave/**"
+      ],
+      "matchCurrentValue": "/-platform$/",
+      "groupName": "Please Behave platform",
+      "sourceUrl": "https://github.com/please-behave/platform",
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
+      "description": "A new major version needs a person",
+      "matchPackageNames": [
+        "ghcr.io/please-behave/**"
+      ],
+      "matchCurrentValue": "/-platform$/",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "dependencyDashboardApproval": true,
+      "prBodyNotes": [
+        "First install the last version of your current major version, see https://github.com/please-behave/platform/blob/main/docs/update.md."
+      ]
+    }
+  ]
+}

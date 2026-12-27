@@ -1,0 +1,65 @@
+name: Set up a test
+description: Fetches everything that a test of the interfaces needs, so that a failing download never looks like a failing test
+inputs:
+  target:
+    description: The images to test, with the fields of a platform.json
+    required: true
+  start:
+    description: The version to update from, as `platform_release.py` describes it
+    default: ''
+  cli:
+    description: The version of the command line tool
+    default: ''
+runs:
+  using: composite
+  steps:
+    - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      with:
+        install_args: python
+        experimental: true
+        version: 2026.12.14
+    - name: Fetch the images and the start version
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TARGET: ${{ inputs.target }}
+        START: ${{ inputs.start || '{}' }}
+      run: |
+        set -euo pipefail
+        echo "$TARGET" > target.json
+        echo "$START" > start.json
+        release=$(jq -r '.release // ""' start.json)
+        if [ -n "$release" ]; then
+          gh release download "$release" --pattern compose.yaml --output start-compose.yaml
+        else
+          cp compose/compose.edge.yaml start-compose.yaml
+        fi
+        pull() {
+          for pause in 10 30 0; do
+            docker pull --quiet "$1" && return
+            sleep "$pause"
+          done
+          return 1
+        }
+        export -f pull
+        {
+          grep -hoE 'docker.io/library/postgres:[^ ]+' start-compose.yaml compose/compose.edge.yaml tests/compose.oldest-postgres.yaml
+          jq -r '.images // {} | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json start.json
+        } | sort -u | xargs -P 4 -I '{}' bash -c 'pull "$1"' _ '{}'
+    - name: Install the command line tool and fetch the list of cockpit views
+      if: inputs.cli != ''
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CLI: github:please-behave/cli@${{ inputs.cli }}
+      run: |
+        set -euo pipefail
+        mise install "$CLI"
+        echo "PROGRAM=$(mise where "$CLI")/please" >> "$GITHUB_ENV"
+        version=$(jq -er .images.cockpit.version target.json)
+        mkdir contracts
+        gh api "repos/please-behave/cockpit/tarball/v$version" |
+          tar xz --directory contracts --strip-components 5 --wildcards '*/why/contracts/browser/*.md'
+    - name: Let the stand-in for GitHub listen on port 443
+      shell: bash
+      run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443

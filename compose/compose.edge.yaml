@@ -1,4 +1,4 @@
-# The newest releases, see docs/platform-states.md. Renovate updates the images.
+# The newest component releases, for trying them out, see docs/versions.md. Renovate updates the images.
 name: please-behave
 
 services:

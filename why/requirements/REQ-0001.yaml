@@ -1,16 +1,15 @@
 id: REQ-0001
-name: Manifest of a Platform State
-area: states
+name: Content of a Platform Version
+area: versions
 description: >-
-  A platform state must carry the file platform.json, which conforms to
-  state/platform.schema.json. It names the number of the state, the version and
-  digest of each image, the range of CLI versions, the versions of the APIs
-  that the components provide, the PostgreSQL major version, the last ledger
-  migration and whether the state is a stop. The file images.env must set the
-  same images as variables of the platform Compose file.
+  The release of a platform version must carry the files platform.json and
+  compose.yaml. platform.json must name the number, the version and digest of
+  each image, the oldest CLI, the oldest PostgreSQL and the one of the example,
+  and the settings the example requires. compose.yaml must name the images by
+  the tag of the version and their digest. All four images must carry the tag
+  `X.Y.Z-platform` on the content that the component release published.
 rationale: >-
-  Operators and tools can tell what a state contains and whether an update
-  brings a migration without comparing four repositories.
+  Operators can install a version with one file, reproduce it later and tell
+  what it contains without comparing four repositories.
 decisions:
-  - DEC-0001
-  - DEC-0003
+  - DEC-0004

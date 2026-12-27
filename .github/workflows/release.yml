@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Compose and test the version, publish nothing
+        type: boolean
+        default: false
+      versions:
+        description: Hold components back, such as "ledger=4.2.0 cockpit=1.38.0"
+        type: string
+      at_least:
+        description: Release also without a new component, with at least this jump
+        type: choice
+        options: [nothing, patch, minor, major]
+        default: nothing
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Compose the version
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Drafts are visible only with write access
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      plan: ${{ steps.version.outputs.plan }}
+      target: ${{ steps.version.outputs.target }}
+      updates: ${{ steps.version.outputs.updates }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.14
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSIONS: ${{ inputs.versions }}
+          AT_LEAST: ${{ inputs.at_least }}
+        run: python3 -B .github/scripts/platform_release.py prepare
+
+  tests:
+    name: Test
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true'
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/tests.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+      updates: ${{ needs.prepare.outputs.updates }}
+
+  publish:
+    name: Publish the version
+    needs: [prepare, tests]
+    # The first version has no update to test. The skipped job must not skip this one.
+    if: ${{ !cancelled() && needs.prepare.outputs.release == 'true' && needs.tests.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # The release
+      packages: write # The image tags
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.14
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.prepare.outputs.plan }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          python3 -B .github/scripts/platform_release.py publish ${{ inputs.dry_run && '--dry-run' || '' }}

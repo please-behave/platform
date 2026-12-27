@@ -1,25 +1,30 @@
 name: Interfaces
 
 on:
+  # A registration needs the name of a branch in the identity of the job, which a pull request does not have.
   push:
     paths:
       - compose/**
+      - state/cli.json
       - tests/**
+      - .github/actions/**
+      - .github/scripts/**
       - .github/workflows/interfaces.yml
-      - .github/scripts/versions.py
+      - .github/workflows/tests.yml
   workflow_dispatch:
     inputs:
       versions:
-        description: Versions to test
-        type: choice
-        options: [newest, edge]
-        default: newest
+        description: Component versions such as "ledger=4.2.0"; the others are the newest. Empty for edge.
+        type: string
+      update_from:
+        description: The same for the versions to update from. Empty for the published platform versions.
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: interfaces-${{ github.event_name }}-${{ github.ref }}
+  group: interfaces-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -29,8 +34,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       target: ${{ steps.versions.outputs.target }}
-      before: ${{ steps.versions.outputs.before }}
-      older: ${{ steps.versions.outputs.older }}
+      updates: ${{ steps.versions.outputs.updates }}
+      served: ${{ steps.versions.outputs.served }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -43,77 +48,48 @@ jobs:
       - id: versions
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE: ${{ inputs.versions || 'edge' }}
-        run: |
-          set -euo pipefail
-          target=$(python3 .github/scripts/versions.py "$SOURCE")
-          before=$(python3 .github/scripts/versions.py newest ledger=4.1.0)
-          older=$(python3 .github/scripts/versions.py newest ledger=3.11.0)
-          { echo "target=$target"; echo "before=$before"; echo "older=$older"; } | tee -a "$GITHUB_OUTPUT"
+          VERSIONS: ${{ inputs.versions }}
+          UPDATE_FROM: ${{ inputs.update_from }}
+        run: python3 -B .github/scripts/platform_release.py edge
 
-  test:
-    name: ${{ matrix.name }}
+  tests:
+    name: Test
     needs: prepare
-    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
     permissions:
       contents: read
-      id-token: write # The command line tool reports with the identity of this job
-    timeout-minutes: 15
+      id-token: write
+    uses: ./.github/workflows/tests.yml
+    with:
+      target: ${{ needs.prepare.outputs.target }}
+      updates: ${{ needs.prepare.outputs.updates }}
+
+  published:
+    name: Newest command line tool with platform ${{ matrix.platform.name }}
+    needs: prepare
+    if: needs.prepare.outputs.served != '[]'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Update from ledger 3.11.0
-            command: update.py older.json target.json
-          - name: Update from ledger 3.11.0 after a failed migration
-            command: update.py older.json target.json --failing-migration
-          - name: Update from ledger 4.1.0, back and forward again
-            command: update.py before.json target.json --and-back
-          - name: Command line tool
-            command: cli.py target.json "$PROGRAM"
-          - name: GitHub sync and sign-in
-            command: github.py target.json
-          - name: Cockpit views
-            command: views.py target.json "$PROGRAM" contracts
-          - name: Cockpit views on ARM with the oldest PostgreSQL
-            runner: ubuntu-26.04-arm
-            command: views.py target.json "$PROGRAM" contracts tests/compose.oldest-postgres.yaml
+        platform: ${{ fromJSON(needs.prepare.outputs.served) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - name: Read the version of the command line tool
+        run: echo "CLI=$(jq -er .tested state/cli.json)" >> "$GITHUB_ENV"
+      # A published version keeps its test, because a newer one can use what that version does not have.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          install_args: python
-          experimental: true
-          version: 2026.12.14
-      - name: Fetch the images
-        env:
-          TARGET: ${{ needs.prepare.outputs.target }}
-          BEFORE: ${{ needs.prepare.outputs.before }}
-          OLDER: ${{ needs.prepare.outputs.older }}
-        run: |
-          set -euo pipefail
-          echo "$TARGET" > target.json
-          echo "$BEFORE" > before.json
-          echo "$OLDER" > older.json
-          {
-            grep -hoE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml tests/compose.oldest-postgres.yaml
-            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json before.json older.json
-          } | sort -u | xargs -P 4 -n 1 docker pull --quiet
-      - name: Install the command line tool and fetch the list of cockpit views
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          cli=github:please-behave/cli@4.9.0
-          mise install "$cli"
-          echo "PROGRAM=$(mise where "$cli")/please" >> "$GITHUB_ENV"
-          version=$(jq -er .images.cockpit.version target.json)
-          mkdir contracts
-          gh api "repos/please-behave/cockpit/tarball/v$version" |
-            tar xz --directory contracts --strip-components 5 --wildcards '*/why/contracts/browser/*.md'
-      - name: Let the stand-in for GitHub listen on port 443
-        run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
+          ref: v${{ matrix.platform.name }}
+          persist-credentials: false
+      - uses: ./.github/actions/test-setup
+        with:
+          target: ${{ toJSON(matrix.platform) }}
+          cli: ${{ env.CLI }}
       - name: Test
-        run: python3 -B tests/${{ matrix.command }}
+        run: python3 -B tests/cli.py target.json "$PROGRAM"

@@ -1,0 +1,27 @@
+id: DEC-0004
+name: A Platform Version Is a Release with Fixed Image Tags
+context: >-
+  Ledger, gateway, collector and cockpit are released independently, and
+  nothing says which versions work together. Operators want to name a tested
+  set in their files, stay on it, reproduce it and let Renovate or Dependabot
+  propose the next one. The numbered states of DEC-0001 with one moving image
+  tag gave them none of that.
+decision: |-
+  A platform version is an immutable release of this repository with a number
+  of three parts, starting at 1.0.0. All four images carry it as the tag
+  `X.Y.Z-platform`, also those that did not change. Such a tag never moves,
+  and there is no moving one.
+
+  The number rises by the highest jump of a component since the last platform
+  version. It also rises to a new major version when an operator has to act: a
+  new required setting, a higher minimum of the CLI, a dropped version of
+  PostgreSQL, or an update that cannot start from every version of the major.
+  The CLI is not part of a platform version.
+rationale: >-
+  Update tools compare only tags with the same suffix, so they follow the
+  platform and never jump to a component version, and components keep their own
+  tags for the updates between them. A plain number would be mixed up with the
+  component versions in the same package. A prefix is invisible to Renovate.
+  Separate packages would keep the lists apart, but they are four more names
+  for the same images. A moving tag cannot be reproduced and cannot move in
+  four packages at once.

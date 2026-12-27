@@ -1,17 +1,18 @@
 id: REQ-0004
-name: Promotion to a Platform State
-area: states
+name: Choice of Versions and Number
+area: versions
 description: >-
-  A platform state must be published only by a workflow that a maintainer starts
-  for one commit. The workflow must refuse a commit that is not on main or has
-  no successful compatibility test. It must publish the release before it moves
-  the image tag platform, must verify the digest behind each tag, and must use
-  no credential other than the token of its own run. By default it must only
-  show the state and the tag changes. When a tag cannot be moved, it must fail
-  and name the images that already carry the state, and a second run for the
-  same commit must complete the tags without another release.
+  The workflow must take the newest release of each component and must end
+  without a version when none changed since the last platform version. It must
+  compute the number as DEC-0004 describes. It must refuse a component that is
+  older than in the last platform version, an image whose content changed under
+  the same version, and a component version that the main branch lists as
+  blocked. A maintainer must be able to name older component versions, down to
+  those of the last platform version, and to demand a version with at least a
+  given jump.
 rationale: >-
-  A state promises that its versions were tested together and run in a real
-  installation, and a powerful personal token would endanger every package.
+  The number tells operators what to expect, and update tools rely on versions
+  that only go forward.
 decisions:
-  - DEC-0001
+  - DEC-0004
+  - DEC-0005
