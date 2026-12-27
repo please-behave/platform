@@ -60,6 +60,9 @@ runs:
         mkdir contracts
         gh api "repos/please-behave/cockpit/tarball/v$version" |
           tar xz --directory contracts --strip-components 5 --wildcards '*/why/contracts/browser/*.md'
-    - name: Let the stand-in for GitHub listen on port 443
+    - name: Send what containers ask of GitHub to the stand-in
       shell: bash
-      run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
+      run: |
+        gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+        sudo iptables -t nat -A PREROUTING -d "$gateway" -p tcp --dport 443 -j REDIRECT --to-ports 8443
+        echo GITHUB_STAND_IN_PORT=8443 >> "$GITHUB_ENV"

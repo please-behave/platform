@@ -1,7 +1,7 @@
 """Check collector, ledger and cockpit against a stand-in for GitHub: sync, visibility, sign-in and a rename.
 
 python3 tests/github.py TARGET
-TARGET is a platform.json. The stand-in needs port 443 of this machine.
+TARGET is a platform.json. The stand-in needs port 443 of this machine, or the one in GITHUB_STAND_IN_PORT.
 """
 
 import http.client
