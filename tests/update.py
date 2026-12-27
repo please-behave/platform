@@ -1,6 +1,6 @@
 """Update a filled installation with the one command of the guide while deliveries arrive.
 
-python3 tests/update.py START TARGET [--failing-migration]
+python3 tests/update.py START TARGET [--failing-migration] [--and-back]
 START and TARGET are platform.json files. Only the image tags change, as Renovate and Dependabot do it.
 """
 
@@ -11,7 +11,7 @@ import time
 import uuid
 from urllib.error import URLError
 
-from stack import API_KEY, Images, Stack, TestedVersionsError, load, run, send, step, wait_for
+from stack import API_KEY, COMPONENTS, Images, Stack, TestedVersionsError, load, run, send, step, wait_for
 
 REPOSITORY = "git.example.org/team/update-example"
 RETRY_SECONDS = 60
@@ -161,7 +161,20 @@ def check_backup(stack: Stack) -> None:
     _ = stack.compose("exec", "-T", "postgres", "sh", "-c", script)
 
 
-def update(start: Images, target: Images, *, failing: bool) -> None:
+def change(stack: Stack, images: Images, *options: str) -> None:
+    """Change the tags and run the command of the guide."""
+    stack.use(images)
+    began = time.monotonic()
+    if not stack.up(*options):
+        message = "docker compose up failed"
+        raise TestedVersionsError(message)
+    print(f"up took {time.monotonic() - began:.1f} s", flush=True)
+    stack.check_images(images)
+    wait_for("the ledger is ready", stack.ledger_ready)
+    time.sleep(3)
+
+
+def update(start: Images, target: Images, *, failing: bool, back: bool) -> None:
     """Run the whole update."""
     with Stack(start, NO_RATE_LIMIT) as stack:
         step("Start the previous versions and store data")
@@ -189,15 +202,12 @@ def update(start: Images, target: Images, *, failing: bool) -> None:
             wait_for("the gateway holds a report while the ledger is away", lambda: _held(traffic), RETRY_SECONDS)
 
         step("Update with one command")
-        stack.use(target)
-        began = time.monotonic()
-        if not stack.up():
-            message = "docker compose up failed"
-            raise TestedVersionsError(message)
-        print(f"up took {time.monotonic() - began:.1f} s", flush=True)
-        stack.check_images(target)
-        wait_for("the new ledger is ready", stack.ledger_ready)
-        time.sleep(3)
+        change(stack, target)
+        if back:
+            step("Go back without migrating, then forward again")
+            check_backfills(stack)
+            change(stack, start, "--no-deps", *COMPONENTS)
+            change(stack, target)
         traffic.stop()
 
         step("Compare what was accepted with what arrived")
@@ -224,4 +234,4 @@ def _held(traffic: Traffic) -> bool:
 
 if __name__ == "__main__":
     first, second, *options = sys.argv[1:]
-    run(lambda: update(load(first), load(second), failing="--failing-migration" in options))
+    run(lambda: update(load(first), load(second), failing="--failing-migration" in options, back="--and-back" in options))

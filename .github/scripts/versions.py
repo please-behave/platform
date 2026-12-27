@@ -1,7 +1,8 @@
 """Print the component versions that a test should run, with the fields of a platform.json.
 
 versions.py edge     the images of compose.edge.yaml
-versions.py newest   the newest releases of the components
+versions.py newest [COMPONENT=VERSION ...]
+                     the newest releases of the components, except for the named ones
 """
 
 import json
@@ -42,8 +43,11 @@ def edge(component: str, compose: str) -> Image:
 
 
 def newest(component: str, execute: Run) -> Image:
-    tag = execute(["gh", "api", f"repos/please-behave/{component}/releases/latest", "--jq", ".tag_name"])
-    version = matching(r"^v(\d+\.\d+\.\d+)$", tag, f"the newest release of {component}")[1]
+    return released(component, execute(["gh", "api", f"repos/please-behave/{component}/releases/latest", "--jq", ".tag_name"]), execute)
+
+
+def released(component: str, tag: str, execute: Run) -> Image:
+    version = matching(r"^v(\d+\.\d+\.\d+)$", tag, f"the release of {component}")[1]
     image = f"ghcr.io/please-behave/{component}:{tag}"
     digest = execute(["docker", "buildx", "imagetools", "inspect", image, "--format", "{{.Manifest.Digest}}"])
     return {"version": version, "digest": matching(r"^sha256:[0-9a-f]{64}$", digest, f"the digest of {image}")[0]}
@@ -53,8 +57,14 @@ def main() -> None:
     if sys.argv[1:] == ["edge"]:
         compose = EDGE.read_text(encoding="utf-8")
         images = {component: edge(component, compose) for component in COMPONENTS}
-    elif sys.argv[1:] == ["newest"]:
-        images = {component: newest(component, run) for component in COMPONENTS}
+    elif sys.argv[1:2] == ["newest"]:
+        named = dict(choice.split("=", 1) for choice in sys.argv[2:])
+        if not named.keys() <= set(COMPONENTS):
+            sys.exit(f"The components are {', '.join(COMPONENTS)}")
+        images = {
+            component: released(component, f"v{named[component]}", run) if component in named else newest(component, run)
+            for component in COMPONENTS
+        }
     else:
         sys.exit(__doc__)
     print(json.dumps({"images": images}))

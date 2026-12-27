@@ -148,7 +148,7 @@ class Stack:
             print(self.compose("ps", "--all", check=False), self.compose("logs", "--no-color", "--tail", "80", check=False), flush=True)
         _ = self.compose("down", "--volumes", "--remove-orphans", check=False)
         if self.follower is not None:
-            _ = self.follower.wait(timeout=30)
+            self.follower.terminate()
 
     def use(self, images: Images) -> None:
         """Change the image tags of the installation. Nothing restarts yet."""
@@ -178,9 +178,9 @@ class Stack:
             raise TestedVersionsError(message)
         return done.stdout
 
-    def up(self) -> bool:
+    def up(self, *options: str) -> bool:
         """Run the one command of the guide and return whether it succeeded."""
-        command, environment = self._command("up", "-d", "--pull", "never", "--no-build")
+        command, environment = self._command("up", "-d", "--pull", "never", "--no-build", *options)
         done = subprocess.run(command, env=environment, capture_output=True, text=True, check=False)
         print(done.stderr if done.returncode == 0 else f"up ended with {done.returncode}: {done.stderr}", flush=True)
         return done.returncode == 0

@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: interfaces-${{ github.ref }}
+  group: interfaces-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       target: ${{ steps.versions.outputs.target }}
+      before: ${{ steps.versions.outputs.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -45,7 +46,8 @@ jobs:
         run: |
           set -euo pipefail
           target=$(python3 .github/scripts/versions.py "$SOURCE")
-          echo "target=$target" | tee -a "$GITHUB_OUTPUT"
+          before=$(python3 .github/scripts/versions.py newest ledger=4.1.0 gateway=2.11.0)
+          { echo "target=$target"; echo "before=$before"; } | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: ${{ matrix.name }}
@@ -60,6 +62,8 @@ jobs:
             command: update.py tests/platform-2.json target.json
           - name: Update from platform-2 after a failed migration
             command: update.py tests/platform-2.json target.json --failing-migration
+          - name: Update from ledger 4.1.0, back and forward again
+            command: update.py before.json target.json --and-back
           - name: GitHub sync and sign-in
             command: github.py target.json
     steps:
@@ -74,12 +78,14 @@ jobs:
       - name: Fetch the images
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
+          BEFORE: ${{ needs.prepare.outputs.before }}
         run: |
           set -euo pipefail
           echo "$TARGET" > target.json
+          echo "$BEFORE" > before.json
           {
             grep -oE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml
-            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json tests/platform-2.json
+            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json before.json tests/platform-2.json
           } | sort -u | xargs -P 4 -n 1 docker pull --quiet
       - name: Let the stand-in for GitHub listen on port 443
         run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
