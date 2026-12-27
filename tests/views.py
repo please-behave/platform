@@ -129,7 +129,7 @@ def check(images: Images, program: str, contracts: Path, override: str) -> None:
         commit = project.push()
         project.check()
         project.record()
-        repository.commit = commit
+        repository.push(commit)
         wait_for("the ledger knows the head", lambda: stack.query("select commit_sha from repository_current_heads") == commit)
 
         step("Sign in, bind the policy and set the monitoring")

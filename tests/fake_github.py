@@ -10,6 +10,7 @@ import subprocess
 import textwrap
 import threading
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import cast, override
@@ -28,6 +29,12 @@ class Repository:
     name: str
     readers: dict[int, str]
     commit: str = COMMIT
+    pushed_at: str = "2026-12-01T10:00:00Z"
+
+    def push(self, commit: str) -> None:
+        """Move the default branch now."""
+        self.commit = commit
+        self.pushed_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 @dataclass
@@ -51,7 +58,7 @@ def describe(owner: str, repository: Repository) -> dict[str, object]:
         "archived": False,
         "fork": False,
         "private": True,
-        "pushed_at": "2026-12-01T10:00:00Z",
+        "pushed_at": repository.pushed_at,
         "owner": {"login": owner},
     }
 
@@ -74,7 +81,7 @@ def nodes(world: World, body: dict[str, object]) -> dict[str, object]:
     known = {f"R_{repository.id}": repository for repository in world.repositories}
     if "defaultBranchRef" in query:
         found: list[object] = [
-            {"defaultBranchRef": {"name": "main", "target": {"oid": known[node].commit, "committedDate": "2026-12-01T10:00:00Z"}}}
+            {"defaultBranchRef": {"name": "main", "target": {"oid": known[node].commit, "committedDate": known[node].pushed_at}}}
             for node in wanted
         ]
     else:
