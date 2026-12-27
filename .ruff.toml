@@ -20,3 +20,5 @@ ignore = [
 "**/test_*.py" = ["PT009", "PT027"]
 # The workflow scripts run gh and docker from the PATH with argument lists and no shell.
 ".github/scripts/*.py" = ["S607"]
+# The containers of the test reach the stand-in for GitHub through every address of the machine.
+"tests/fake_github.py" = ["S104"]

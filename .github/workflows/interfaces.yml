@@ -1,0 +1,87 @@
+name: Interfaces
+
+on:
+  push:
+    paths:
+      - compose/**
+      - tests/**
+      - .github/workflows/interfaces.yml
+      - .github/scripts/versions.py
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: Versions to test
+        type: choice
+        options: [newest, edge]
+        default: newest
+
+permissions:
+  contents: read
+
+concurrency:
+  group: interfaces-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Choose the versions
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      target: ${{ steps.versions.outputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.14
+      - id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.versions || 'edge' }}
+        run: |
+          set -euo pipefail
+          target=$(python3 .github/scripts/versions.py "$SOURCE")
+          echo "target=$target" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: ${{ matrix.name }}
+    needs: prepare
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Update from platform-2
+            command: update.py tests/platform-2.json target.json
+          - name: Update from platform-2 after a failed migration
+            command: update.py tests/platform-2.json target.json --failing-migration
+          - name: GitHub sync and sign-in
+            command: github.py target.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: python
+          experimental: true
+          version: 2026.12.14
+      - name: Fetch the images
+        env:
+          TARGET: ${{ needs.prepare.outputs.target }}
+        run: |
+          set -euo pipefail
+          echo "$TARGET" > target.json
+          {
+            grep -oE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml
+            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json tests/platform-2.json
+          } | sort -u | xargs -P 4 -n 1 docker pull --quiet
+      - name: Let the stand-in for GitHub listen on port 443
+        run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
+      - name: Test
+        run: python3 -B tests/${{ matrix.command }}

@@ -1,0 +1,8 @@
+{
+  "images": {
+    "ledger": { "version": "3.11.0", "digest": "sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58" },
+    "gateway": { "version": "2.11.0", "digest": "sha256:10554ef730a5ca0d3dfef98d403bcd5f9fc9b108b10858398508af2a38030cf5" },
+    "github-collector": { "version": "1.9.0", "digest": "sha256:9ea919eb5377b93a082e35bade0b2a7717289b99333285998cb416d2fd37487c" },
+    "cockpit": { "version": "1.37.0", "digest": "sha256:d3d68d914b490db4b064b57ff951776400e7d2eb7a90235e6485c89d85b60626" }
+  }
+}
