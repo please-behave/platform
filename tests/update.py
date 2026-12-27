@@ -195,7 +195,7 @@ def update(start: Images, target: Images, *, failing: bool, back: bool) -> None:
         if failing:
             step("Update, but the migration fails")
             stack.use(target)
-            stack.set_override(BROKEN_MIGRATION)
+            stack.set_overrides(BROKEN_MIGRATION)
             if stack.up():
                 message = "docker compose up succeeded although the migration failed"
                 raise TestedVersionsError(message)

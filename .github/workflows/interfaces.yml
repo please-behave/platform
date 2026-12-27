@@ -52,7 +52,10 @@ jobs:
   test:
     name: ${{ matrix.name }}
     needs: prepare
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.runner || 'ubuntu-26.04' }}
+    permissions:
+      contents: read
+      id-token: write # The command line tool reports with the identity of this job
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -64,8 +67,15 @@ jobs:
             command: update.py tests/platform-2.json target.json --failing-migration
           - name: Update from ledger 4.1.0, back and forward again
             command: update.py before.json target.json --and-back
+          - name: Command line tool
+            command: cli.py target.json "$PROGRAM"
           - name: GitHub sync and sign-in
             command: github.py target.json
+          - name: Cockpit views
+            command: views.py target.json "$PROGRAM" contracts
+          - name: Cockpit views on ARM with the oldest PostgreSQL
+            runner: ubuntu-26.04-arm
+            command: views.py target.json "$PROGRAM" contracts tests/compose.oldest-postgres.yaml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -84,9 +94,21 @@ jobs:
           echo "$TARGET" > target.json
           echo "$BEFORE" > before.json
           {
-            grep -oE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml
+            grep -hoE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml tests/compose.oldest-postgres.yaml
             jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json before.json tests/platform-2.json
           } | sort -u | xargs -P 4 -n 1 docker pull --quiet
+      - name: Install the command line tool and fetch the list of cockpit views
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cli=github:please-behave/cli@4.9.0
+          mise install "$cli"
+          echo "PROGRAM=$(mise where "$cli")/please" >> "$GITHUB_ENV"
+          version=$(jq -er .images.cockpit.version target.json)
+          mkdir contracts
+          gh api "repos/please-behave/cockpit/tarball/v$version" |
+            tar xz --directory contracts --strip-components 5 --wildcards '*/why/contracts/browser/*.md'
       - name: Let the stand-in for GitHub listen on port 443
         run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
       - name: Test

@@ -7,6 +7,7 @@ the certificate authority that it creates for one run.
 import json
 import ssl
 import subprocess
+import textwrap
 import threading
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -14,9 +15,9 @@ from pathlib import Path
 from typing import cast, override
 from urllib.parse import parse_qs, urlsplit
 
-OWNER = "example-team"
 HOSTS = ("api.github.com", "github.com")
 COMMIT = "a" * 40
+HTTPS = 443
 
 
 @dataclass
@@ -33,13 +34,14 @@ class Repository:
 class World:
     """What GitHub knows. A test changes it while the server runs."""
 
+    owner: str
     repositories: list[Repository]
     users: dict[int, str]
     owners: list[int]
     unknown: list[str] = field(default_factory=list)
 
 
-def describe(repository: Repository) -> dict[str, object]:
+def describe(owner: str, repository: Repository) -> dict[str, object]:
     """Return a repository as the REST API does."""
     return {
         "id": repository.id,
@@ -50,7 +52,7 @@ def describe(repository: Repository) -> dict[str, object]:
         "fork": False,
         "private": True,
         "pushed_at": "2026-12-01T10:00:00Z",
-        "owner": {"login": OWNER},
+        "owner": {"login": owner},
     }
 
 
@@ -86,18 +88,18 @@ def answer(world: World, path: str, authorization: str) -> object | None:
         user = int(authorization.rpartition("-")[2])
         return {"id": user, "login": world.users[user], "name": None}
     fixed: dict[str, object] = {
-        f"/users/{OWNER}": {"login": OWNER, "id": 900, "type": "Organization"},
-        f"/orgs/{OWNER}/repos": [describe(repository) for repository in world.repositories],
-        f"/orgs/{OWNER}/members": [{"id": user} for user in world.owners],
-        f"/orgs/{OWNER}/properties/values": [
-            {"repository_full_name": f"{OWNER}/{repository.name}", "properties": [{"property_name": "team", "value": "shop"}]}
+        f"/users/{world.owner}": {"login": world.owner, "id": 900, "type": "Organization"},
+        f"/orgs/{world.owner}/repos": [describe(world.owner, repository) for repository in world.repositories],
+        f"/orgs/{world.owner}/members": [{"id": user} for user in world.owners],
+        f"/orgs/{world.owner}/properties/values": [
+            {"repository_full_name": f"{world.owner}/{repository.name}", "properties": [{"property_name": "team", "value": "shop"}]}
             for repository in world.repositories
         ],
     }
     if path in fixed:
         return fixed[path]
     parts = path.strip("/").split("/")
-    if parts[:2] == ["repos", OWNER] and parts[3:] == ["collaborators"]:
+    if parts[:2] == ["repos", world.owner] and parts[3:] == ["collaborators"]:
         return collaborators(world, parts[2])
     return None
 
@@ -159,12 +161,35 @@ def handler(world: World) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def serve(world: World, directory: Path, port: int) -> Path:
+def serve(world: World, directory: Path) -> Path:
     """Serve GitHub in the background and return the authority that its clients have to trust."""
     authority, certificate, key = certify(directory)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate, key)
-    server = ThreadingHTTPServer(("0.0.0.0", port), handler(world))
+    server = ThreadingHTTPServer(("0.0.0.0", HTTPS), handler(world))
     server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return authority
+
+
+def trusting(authority: Path) -> str:
+    """Point the services that talk to GitHub at the stand-in."""
+    names = "\n".join(f'      - "{host}:host-gateway"' for host in HOSTS)
+    service = f"""
+    extra_hosts:
+{names}
+    configs:
+      - source: authority
+        target: /authority.pem
+    environment:
+      SSL_CERT_FILE: /authority.pem
+"""
+    collector = '      GITHUB_COLLECTOR_INTERVAL_SECONDS: "2"\n      GITHUB_COLLECTOR_ACCESS_INTERVAL_SECONDS: "2"\n'
+    certificate = textwrap.indent(authority.read_text(encoding="utf-8"), " " * 6)
+    configs = f"configs:\n  authority:\n    content: |\n{certificate}"
+    return f"{configs}\nservices:\n  cockpit:{service}  github-collector:{service}{collector}"
+
+
+def github(world: World, directory: str) -> str:
+    """Start the stand-in and return what an installation needs to use it."""
+    return trusting(serve(world, Path(directory)))

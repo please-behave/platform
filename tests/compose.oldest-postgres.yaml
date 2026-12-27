@@ -1,0 +1,4 @@
+# The oldest PostgreSQL that the installation guide promises, for one variant of the test of the views.
+services:
+  postgres:
+    image: docker.io/library/postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325

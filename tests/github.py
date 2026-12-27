@@ -7,100 +7,22 @@ TARGET is a platform.json. The stand-in needs port 443 of this machine.
 import http.client
 import sys
 import tempfile
-import textwrap
-from pathlib import Path
-from typing import TypedDict, cast
-from urllib.parse import parse_qs, urlsplit
 
-from fake_github import COMMIT, HOSTS, OWNER, Repository, World, serve
-from stack import Answer, Images, Stack, TestedVersionsError, load, run, send, step, wait_for
+from browser import Browser
+from fake_github import COMMIT, Repository, World, github
+from stack import Images, Stack, TestedVersionsError, expect, load, run, step, wait_for
 
+OWNER = "example-team"
 ADMINISTRATOR, READER, STRANGER = 101, 102, 103
-HTTPS = 443
-
-
-class Head(TypedDict):
-    """The observed default branch."""
-
-    commit: str
-
-
-class Entry(TypedDict, total=False):
-    """The part of a repository in the overview that the test reads."""
-
-    repository: str
-    head: Head | None
-    viewer_administers: bool
-    viewer_permission: str | None
-    ownership_file: str | None
-
-
-class Browser:
-    """A person who signs in at the cockpit with their GitHub account."""
-
-    def __init__(self, cockpit: str, user: int) -> None:
-        """Follow the redirects of the sign-in as a browser does."""
-        self.cockpit: str = cockpit
-        self.cookies: dict[str, str] = {}
-        begin = self._get("/sign-in/github")
-        target = urlsplit(dict(begin.headers).get("location", ""))
-        if begin.status != http.client.SEE_OTHER or f"{target.netloc}{target.path}" != "github.com/login/oauth/authorize":
-            message = f"The cockpit did not send the person to GitHub: {begin.status}"
-            raise TestedVersionsError(message)
-        state = parse_qs(target.query)["state"][0]
-        self.status: int = self._get(f"/sign-in/callback?code={user}&state={state}").status
-
-    def _get(self, path: str) -> Answer:
-        header = "; ".join(f"{name}={value}" for name, value in self.cookies.items())
-        answer = send(f"{self.cockpit}{path}", headers={"Cookie": header} if header else {})
-        for name, value in answer.headers:
-            if name.lower() == "set-cookie":
-                key, _, content = value.partition(";")[0].partition("=")
-                self.cookies[key] = content
-        return answer
-
-    def repositories(self) -> dict[str, Entry]:
-        """Return the overview by repository name."""
-        answer = self._get("/v1/repositories/overview")
-        if answer.status != http.client.OK:
-            message = f"The cockpit answered the overview with {answer.status}: {answer.body[:300]!r}"
-            raise TestedVersionsError(message)
-        entries = cast("dict[str, list[Entry]]", answer.json())["repositories"]
-        return {entry.get("repository", ""): entry for entry in entries}
-
-
-def expect(what: str, found: object, expected: object) -> None:
-    """Compare one fact."""
-    if found != expected:
-        message = f"{what}: expected {expected!r}, got {found!r}"
-        raise TestedVersionsError(message)
-
-
-def trusting(authority: Path) -> str:
-    """Point the services that talk to GitHub at the stand-in."""
-    names = "\n".join(f'      - "{host}:host-gateway"' for host in HOSTS)
-    service = f"""
-    extra_hosts:
-{names}
-    configs:
-      - source: authority
-        target: /authority.pem
-    environment:
-      SSL_CERT_FILE: /authority.pem
-"""
-    collector = '      GITHUB_COLLECTOR_INTERVAL_SECONDS: "2"\n      GITHUB_COLLECTOR_ACCESS_INTERVAL_SECONDS: "2"\n'
-    certificate = textwrap.indent(authority.read_text(encoding="utf-8"), " " * 6)
-    configs = f"configs:\n  authority:\n    content: |\n{certificate}"
-    return f"{configs}\nservices:\n  cockpit:{service}  github-collector:{service}{collector}"
 
 
 def check(images: Images) -> None:
     """Run the whole test."""
     shop = Repository(1, "shop", {ADMINISTRATOR: "admin", READER: "pull"})
     secret = Repository(2, "secret", {ADMINISTRATOR: "admin"})
-    world = World([shop, secret], {ADMINISTRATOR: "ada", READER: "rita", STRANGER: "sam"}, [ADMINISTRATOR])
+    world = World(OWNER, [shop, secret], {ADMINISTRATOR: "ada", READER: "rita", STRANGER: "sam"}, [ADMINISTRATOR])
     name = f"github.com/{OWNER}"
-    with tempfile.TemporaryDirectory() as directory, Stack(images, trusting(serve(world, Path(directory), HTTPS))) as stack:
+    with tempfile.TemporaryDirectory() as directory, Stack(images, github(world, directory)) as stack:
         step("Start all services and wait for the first sync")
         if not stack.up():
             message = "docker compose up failed"

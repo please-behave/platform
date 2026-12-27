@@ -75,6 +75,13 @@ def step(title: str) -> None:
     print(f"== {title}", flush=True)
 
 
+def expect(what: str, found: object, expected: object) -> None:
+    """Compare one fact."""
+    if found != expected:
+        message = f"{what}: expected {expected!r}, got {found!r}"
+        raise TestedVersionsError(message)
+
+
 class Answer:
     """The answer to one HTTP request."""
 
@@ -118,12 +125,13 @@ def send(url: str, body: object = None, headers: dict[str, str] | None = None) -
 class Stack:
     """An installation of its own, removed with its data at the end."""
 
-    def __init__(self, images: Images, override: str = "") -> None:
+    def __init__(self, images: Images, *overrides: str) -> None:
         """Render the edge Compose file with the given images."""
         self.directory: Path = Path(tempfile.mkdtemp(prefix="please-platform-"))
         self.project: str = re.sub(r"[^a-z0-9-]", "", self.directory.name.lower())
         self.template: str = (ROOT / "compose/compose.edge.yaml").read_text(encoding="utf-8")
-        self.override: str = override
+        self.overrides: tuple[str, ...] = overrides
+        self.files: list[Path] = []
         self.follower: subprocess.Popen[bytes] | None = None
         self.collector_settings: dict[str, str] = {
             "GITHUB_COLLECTOR_SCOPES": "example-team/*",
@@ -153,16 +161,19 @@ class Stack:
     def use(self, images: Images) -> None:
         """Change the image tags of the installation. Nothing restarts yet."""
         _ = (self.directory / "compose.yaml").write_text(render(self.template, images), encoding="utf-8")
-        self.set_override(self.override)
+        self.set_overrides(*self.overrides)
 
-    def set_override(self, override: str) -> None:
+    def set_overrides(self, *overrides: str) -> None:
         """Change what the test adds to the published file."""
-        _ = (self.directory / "override.yaml").write_text(override or "services: {}\n", encoding="utf-8")
+        self.files = [self.directory / "compose.yaml"]
+        for number, content in enumerate(filter(None, overrides)):
+            self.files.append(self.directory / f"override-{number}.yaml")
+            _ = self.files[-1].write_text(content, encoding="utf-8")
 
     def _command(self, *arguments: str) -> tuple[list[str], dict[str, str]]:
         collector = self.directory / "collector.env"
         _ = collector.write_text("".join(f"{key}={value}\n" for key, value in self.collector_settings.items()), encoding="utf-8")
-        files = ["-f", str(self.directory / "compose.yaml"), "-f", str(self.directory / "override.yaml")]
+        files = [argument for file in self.files for argument in ("-f", str(file))]
         command = ["docker", "compose", "--progress", "plain", "--env-file", str(SETTINGS), "--profile", "collector"]
         environment = {key: value for key, value in os.environ.items() if key.startswith("DOCKER_") or key in {"PATH", "HOME"}}
         environment |= {name: str(port) for name, port in self.ports.items()}
@@ -200,6 +211,13 @@ class Stack:
         """Return whether the ledger answers and accepts its schema."""
         command, environment = self._command("exec", "-T", "postgres", "wget", "-T", "3", "-qO", "/dev/null", "http://ledger:8080/readyz")
         return subprocess.run(command, env=environment, capture_output=True, check=False).returncode == 0
+
+    def gateway_ready(self) -> bool:
+        """Return whether the gateway takes requests."""
+        try:
+            return send(f"{self.gateway}/readyz").status == http.client.NO_CONTENT
+        except OSError:
+            return False
 
     def check_images(self, images: Images) -> None:
         """Compare what runs with what should be tested."""
