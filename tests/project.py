@@ -72,8 +72,10 @@ conditions:
     rationale: An empty file explains nothing.
 success_criteria:
   - An empty README fails.
-out_of_scope: []
-limitations: []
+out_of_scope:
+  - description: What the README says.
+limitations:
+  - A README without meaning passes.
 placement: Every example has a README.
 """,
     "policies/policy.toml": f"""kind = "please-behave/policy"
