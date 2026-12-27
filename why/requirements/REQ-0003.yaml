@@ -5,7 +5,7 @@ description: |-
   A set of versions counts as compatible when these tests pass with the real
   images. Each must be a job of its own that can be repeated alone:
 
-  - The oldest supported CLI reports runs, a registration, a release and a
+  - The oldest and the newest supported CLI report runs, a registration, a release and a
     deployment, with a key and with the identity of the job. A report during an
     outage of the ledger arrives later.
   - The collector and the sign-in work against a stand-in for GitHub, also
@@ -15,7 +15,8 @@ description: |-
   - An installation of the last platform version and of the first one in the
     major version is updated by the exchange of its tags while reports arrive.
     No accepted report may be lost, also when the migration fails. Where the
-    way back is open, it is taken, and forward again.
+    way back is open, it is taken, and forward again. A backup taken before
+    can be restored.
 
   They must use synthetic credentials and must run for every change to the edge
   versions, the tests or the workflows, and before every publication. A failing

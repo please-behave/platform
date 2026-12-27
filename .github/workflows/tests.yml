@@ -29,6 +29,9 @@ jobs:
         include:
           - name: Command line tool
             command: cli.py target.json "$PROGRAM"
+          - name: Oldest supported command line tool
+            cli: minimum
+            command: cli.py target.json "$PROGRAM"
           - name: GitHub sync and sign-in
             command: github.py target.json
           - name: Cockpit views
@@ -41,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Read the version of the command line tool
-        run: echo "CLI=$(jq -er .tested state/cli.json)" >> "$GITHUB_ENV"
+        run: echo "CLI=$(jq -er .${{ matrix.cli || 'tested' }} state/cli.json)" >> "$GITHUB_ENV"
       - uses: ./.github/actions/test-setup
         with:
           target: ${{ inputs.target }}
