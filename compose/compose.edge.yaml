@@ -21,7 +21,7 @@ services:
     networks: [private]
 
   migrate:
-    image: &ledger-image ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
+    image: ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
     command: ["migrate"]
     environment: &ledger-environment
       LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
@@ -31,7 +31,7 @@ services:
     networks: [private]
 
   ledger:
-    image: *ledger-image
+    image: ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
     environment: *ledger-environment
     depends_on:
       migrate:
@@ -45,8 +45,11 @@ services:
     environment:
       GATEWAY_LEDGER_URL: http://ledger:8080
       GATEWAY_API_KEYS: "${GATEWAY_API_KEYS:?}"
-    depends_on:
-      - ledger
+      GATEWAY_BUFFER_DIRECTORY: /var/lib/gateway
+      GATEWAY_BUFFER_MAX_AGE_SECONDS: 43200
+    # No dependency on the ledger: the gateway holds deliveries while the ledger is away.
+    volumes:
+      - gateway-buffer:/var/lib/gateway
     ports:
       - "127.0.0.1:${GATEWAY_HOST_PORT:-8080}:8080"
     restart: unless-stopped
@@ -62,8 +65,6 @@ services:
       COCKPIT_GITHUB_CLIENT_SECRET: "${COCKPIT_GITHUB_CLIENT_SECRET:?}"
       COCKPIT_GITHUB_CALLBACK_URL: "${COCKPIT_GITHUB_CALLBACK_URL:?}"
       COCKPIT_COOKIE_KEY: "${COCKPIT_COOKIE_KEY:?}"
-    depends_on:
-      - ledger
     ports:
       - "127.0.0.1:${COCKPIT_HOST_PORT:-8081}:8080"
     restart: unless-stopped
@@ -90,4 +91,5 @@ networks:
     internal: true
 
 volumes:
+  gateway-buffer:
   postgres-data:

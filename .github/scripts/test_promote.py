@@ -189,7 +189,7 @@ class PromotionTest(unittest.TestCase):
         self.assertEqual(previous, platform_state.environment(edge_state()))
         self.assertFalse(settings["stop"])
         for name, image in edge_state()["images"].items():
-            self.assertEqual(compose.count(f":-ghcr.io/please-behave/{name}:platform@{image['digest']}}}"), 1)
+            self.assertEqual(compose.count(f":-ghcr.io/please-behave/{name}:platform@{image['digest']}}}"), 2 if name == "ledger" else 1)
 
     def test_link_opens_the_filled_pull_request_form(self) -> None:
         link = proposal(REPOSITORY, "platform-1")
