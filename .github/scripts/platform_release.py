@@ -162,6 +162,10 @@ def compare(base: Manifest, following: Manifest) -> tuple[bool, dict[str, int]]:
     return changed, reasons
 
 
+def not_newer(old: Images, new: Images) -> bool:
+    return all(number(old[component]["version"]) <= number(new[component]["version"]) for component in COMPONENTS)
+
+
 def raised(version: str, jump: int) -> str:
     digits = list(number(version))
     digits[jump] += 1
@@ -205,7 +209,9 @@ class Platform:
         major = number(target["version"])[0]
         same = [release for release in published if number(release["tag_name"][1:])[0] == major]
         names = dict.fromkeys(release["tag_name"] for release in [*published[:1], *same[-1:]])
-        return [self.start(name[1:], self.manifest(name)["images"], target["images"], name) for name in names]
+        images = {name: self.manifest(name)["images"] for name in names}
+        # Edge can lie behind the newest platform version, and nobody updates backwards.
+        return [self.start(name[1:], old, target["images"], name) for name, old in images.items() if not_newer(old, target["images"])]
 
     def served_by_cli(self, published: list[Release]) -> list[Target]:
         """Return the versions that the newest CLI has to work with, one for each gateway, because it talks to nothing else."""

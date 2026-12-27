@@ -232,6 +232,15 @@ class ReleaseTest(unittest.TestCase):
         self.world.newest["ledger"] = "2.0.0"
         self.assertEqual([start["name"] for start in self.plan()["starts"]], ["1.0.3"])
 
+    # @verifies REQ-0003: edge that lies behind a platform version is not a target for its update
+    def test_nobody_updates_backwards(self) -> None:
+        _ = self.ship(ledger="1.0.0")
+        _ = self.ship(ledger="1.2.0")
+        published = self.platform.releases()
+        target = self.platform.manifest("v1.1.0")
+        target["images"]["ledger"]["version"] = "1.1.0"
+        self.assertEqual([start["name"] for start in self.platform.starts(published, target)], ["1.0.0"])
+
     # @verifies REQ-0006: each gateway of the major and the last version before it, without those that a limit excludes
     def test_the_versions_that_a_new_cli_serves(self) -> None:
         self.assertEqual(self.platform.served_by_cli([]), [])
