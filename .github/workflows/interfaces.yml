@@ -30,6 +30,7 @@ jobs:
     outputs:
       target: ${{ steps.versions.outputs.target }}
       before: ${{ steps.versions.outputs.before }}
+      older: ${{ steps.versions.outputs.older }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -46,8 +47,9 @@ jobs:
         run: |
           set -euo pipefail
           target=$(python3 .github/scripts/versions.py "$SOURCE")
-          before=$(python3 .github/scripts/versions.py newest ledger=4.1.0 gateway=2.11.0)
-          { echo "target=$target"; echo "before=$before"; } | tee -a "$GITHUB_OUTPUT"
+          before=$(python3 .github/scripts/versions.py newest ledger=4.1.0)
+          older=$(python3 .github/scripts/versions.py newest ledger=3.11.0)
+          { echo "target=$target"; echo "before=$before"; echo "older=$older"; } | tee -a "$GITHUB_OUTPUT"
 
   test:
     name: ${{ matrix.name }}
@@ -61,10 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Update from platform-2
-            command: update.py tests/platform-2.json target.json
-          - name: Update from platform-2 after a failed migration
-            command: update.py tests/platform-2.json target.json --failing-migration
+          - name: Update from ledger 3.11.0
+            command: update.py older.json target.json
+          - name: Update from ledger 3.11.0 after a failed migration
+            command: update.py older.json target.json --failing-migration
           - name: Update from ledger 4.1.0, back and forward again
             command: update.py before.json target.json --and-back
           - name: Command line tool
@@ -89,13 +91,15 @@ jobs:
         env:
           TARGET: ${{ needs.prepare.outputs.target }}
           BEFORE: ${{ needs.prepare.outputs.before }}
+          OLDER: ${{ needs.prepare.outputs.older }}
         run: |
           set -euo pipefail
           echo "$TARGET" > target.json
           echo "$BEFORE" > before.json
+          echo "$OLDER" > older.json
           {
             grep -hoE 'docker.io/library/postgres:[^ ]+' compose/compose.edge.yaml tests/compose.oldest-postgres.yaml
-            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json before.json tests/platform-2.json
+            jq -r '.images | to_entries[] | "ghcr.io/please-behave/\(.key):v\(.value.version)@\(.value.digest)"' target.json before.json older.json
           } | sort -u | xargs -P 4 -n 1 docker pull --quiet
       - name: Install the command line tool and fetch the list of cockpit views
         env:

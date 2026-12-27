@@ -23,8 +23,17 @@ services:
     environment:
       GATEWAY_RATE_LIMIT_PER_MINUTE: "100000"
 """
+# Every update replaces the gateway, also when both versions contain the same one.
+REPLACED_GATEWAY = """
+services:
+  gateway:
+    labels:
+      example.update: "{number}"
+"""
 TAKEN = {201, 202}
-BROKEN_MIGRATION = f"""{NO_RATE_LIMIT}  migrate:
+BROKEN_MIGRATION = """
+services:
+  migrate:
     environment:
       LEDGER_DATABASE_URL: postgresql://ledger:wrong-password@postgres:5432/ledger
 """
@@ -161,9 +170,10 @@ def check_backup(stack: Stack) -> None:
     _ = stack.compose("exec", "-T", "postgres", "sh", "-c", script)
 
 
-def change(stack: Stack, images: Images, *options: str) -> None:
+def change(stack: Stack, images: Images, number: int, *options: str) -> None:
     """Change the tags and run the command of the guide."""
     stack.use(images)
+    stack.set_overrides(NO_RATE_LIMIT, REPLACED_GATEWAY.format(number=number))
     began = time.monotonic()
     if not stack.up(*options):
         message = "docker compose up failed"
@@ -195,19 +205,19 @@ def update(start: Images, target: Images, *, failing: bool, back: bool) -> None:
         if failing:
             step("Update, but the migration fails")
             stack.use(target)
-            stack.set_overrides(BROKEN_MIGRATION)
+            stack.set_overrides(NO_RATE_LIMIT, REPLACED_GATEWAY.format(number=1), BROKEN_MIGRATION)
             if stack.up():
                 message = "docker compose up succeeded although the migration failed"
                 raise TestedVersionsError(message)
             wait_for("the gateway holds a report while the ledger is away", lambda: _held(traffic), RETRY_SECONDS)
 
         step("Update with one command")
-        change(stack, target)
+        change(stack, target, 2)
         if back:
             step("Go back without migrating, then forward again")
             check_backfills(stack)
-            change(stack, start, "--no-deps", *COMPONENTS)
-            change(stack, target)
+            change(stack, start, 3, "--no-deps", *COMPONENTS)
+            change(stack, target, 4)
         traffic.stop()
 
         step("Compare what was accepted with what arrived")

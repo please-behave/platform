@@ -54,6 +54,16 @@ description = "What the example provides"
 run_at = ["pre-commit", "pre-push", "check"]
 rules = ["{RULE["path"]}"]
 """,
+    "rulesets/baseline/ruleset.yaml": """purpose: Give the example what its readers need.
+audience: The example.
+commonality: The rule asks for something that every repository needs.
+rules:
+  - rule: readme
+    role: Makes sure that a reader finds an introduction.
+admission:
+  - The rule applies to every repository.
+execution_points: Before the push for a fast answer, and in CI because only CI runs count for a requirement.
+""",
     "rules/checks/readme/rule.toml": f"""kind = "please-behave/rule"
 format = 2
 id = "readme"
