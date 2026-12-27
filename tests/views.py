@@ -32,13 +32,15 @@ class Reads:
         self.browser: Browser = browser
         today = datetime.now(UTC).date()
         rule = {f"rule_{name}": value for name, value in RULE.items()}
+        rule_set = {f"rule_set_{name}": value for name, value in RULE_SET.items()}
+        moments = {"from": f"{today - timedelta(days=1)}T00:00:00Z", "to": f"{today + timedelta(days=1)}T00:00:00Z"}
         days = {"from": str(today - timedelta(days=1)), "to": str(today)}
         period = {"all": "true", **days}
         repository = {"repository": SOURCE}
         at_commit = {**repository, "commit": commit}
         self.reads: dict[str, tuple[dict[str, str], str]] = {
             "/v1/attestations": ({}, commit),
-            "/v1/attestations/count": ({}, "count"),
+            "/v1/attestations/count": (moments, "total"),
             "/v1/attestations/newest-by-point": (repository, commit),
             "/v1/commits/detail": (at_commit, commit),
             "/v1/commits/pushes": (at_commit, "refs/heads/main"),
@@ -46,7 +48,7 @@ class Reads:
             "/v1/policy-bindings": (SCOPE, SOURCE),
             "/v1/policy-bindings/as-of": ({**SCOPE, "date": str(today)}, "{"),
             "/v1/policy-bindings/summary": (SCOPE, "{"),
-            "/v1/policy-registrations": (POLICY, commit),
+            "/v1/policy-registrations": (POLICY, "digest"),
             "/v1/releases": (repository, VERSION),
             "/v1/releases/detail": ({**repository, "version": VERSION}, commit),
             "/v1/releases/latest": ({}, SOURCE),
@@ -58,7 +60,7 @@ class Reads:
             "/v1/reports/point-in-time": ({**repository, "date": str(today)}, "{"),
             "/v1/reports/releases": (period, "{"),
             "/v1/reports/rule-effectiveness": (period, RULE["path"]),
-            "/v1/reports/rule-set-versions": (period, "{"),
+            "/v1/reports/rule-set-versions": ({**rule_set, **days}, "{"),
             "/v1/reports/state-changes": (period, "{"),
             "/v1/reports/violations": (period, "{"),
             "/v1/repositories/commit-verdict": (at_commit, "{"),
