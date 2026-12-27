@@ -20,7 +20,12 @@ description = "Format, then lint and type-check Python and shell sources"
 run = [
   "mise run format",
   "git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r ruff check --config .ruff.toml --no-fix --no-cache --",
-  "basedpyright --warnings",
+  '''
+project=$(mktemp -d) && trap 'rm -rf "$project"' EXIT
+# basedpyright skips hidden folders such as .github unless the project lies outside the repository.
+printf '{"extends": "%s/pyrightconfig.json", "executionEnvironments": [{"root": "%s"}]}\n' "$PWD" "$PWD" > "$project/pyrightconfig.json"
+git ls-files -z --cached --others --exclude-standard '*.py' | xargs -0 -r basedpyright --project "$project" --pythonpath "$(command -v python3)" --warnings
+''',
   "git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 -r sh -c 'for f; do [ ! -e \"$f\" ] || printf \"%s\\0\" \"$f\"; done' _ | xargs -0 -r shellcheck --rcfile=.shellcheckrc --",
 ]
 
