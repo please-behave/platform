@@ -102,8 +102,8 @@ class ReleaseTest(unittest.TestCase):
         images = "\n".join(f"image: {REGISTRY}/{name}:v0.1.0@{digest(name, '0.1.0')}" for name in COMPONENTS)
         self.write(EDGE, f"# Edge\n{settings}\nimage: docker.io/library/postgres:{postgres}-alpine\n{images}\n")
 
-    def plan(self, named: str = "", at_least: str = "") -> Plan:
-        plan = self.platform.prepare(named, at_least)
+    def plan(self) -> Plan:
+        plan = self.platform.prepare()
         if plan is None:
             self.fail("There is nothing to release")
         return plan
@@ -130,7 +130,7 @@ class ReleaseTest(unittest.TestCase):
     # @verifies REQ-0004: the highest jump of a component decides, and nothing happens without a change
     def test_the_highest_jump_decides(self) -> None:
         _ = self.ship()
-        self.assertIsNone(self.platform.prepare("", ""))
+        self.assertIsNone(self.platform.prepare())
         self.assertEqual(self.ship(cockpit="1.0.4"), "1.0.1")
         self.assertEqual(self.ship(cockpit="1.0.5", gateway="1.3.0"), "1.1.0")
         self.assertEqual(self.ship(ledger="3.0.0", gateway="1.3.1"), "2.0.0")
@@ -148,19 +148,8 @@ class ReleaseTest(unittest.TestCase):
                 self.setUp()
                 _ = self.ship()
                 change()
-                self.assertIsNone(self.platform.prepare("", ""))
+                self.assertIsNone(self.platform.prepare())
                 self.assertEqual(self.ship(cockpit="1.0.1"), "2.0.0")
-
-    # @verifies REQ-0004: a maintainer can hold a component back, raise the number and force a version
-    def test_the_inputs(self) -> None:
-        _ = self.ship()
-        self.world.newest |= {"ledger": "2.0.0", "cockpit": "1.0.1"}
-        held = self.plan("ledger=1.0.0")
-        self.assertEqual((held["manifest"]["version"], held["manifest"]["images"]["ledger"]["version"]), ("1.0.1", "1.0.0"))
-        self.assertEqual(self.plan("ledger=1.0.0", "minor")["manifest"]["version"], "1.1.0")
-        self.assertEqual(self.plan("", "patch")["manifest"]["version"], "2.0.0")
-        self.world.newest = dict.fromkeys(COMPONENTS, "1.0.0")
-        self.assertEqual(self.plan("", "patch")["manifest"]["version"], "1.0.1")
 
     # @verifies REQ-0004: a step back, changed content and a blocked version are refused
     def test_a_bad_candidate_is_refused(self) -> None:
@@ -199,7 +188,7 @@ class ReleaseTest(unittest.TestCase):
         self.world.broken = "imagetools create"
         self.assertEqual(self.ship(), "1.0.0")
 
-    # @verifies REQ-0005: an unfinished version comes first and takes no inputs, a draft without files does not count
+    # @verifies REQ-0005: an unfinished version comes first, a draft without files does not count
     def test_a_draft_comes_first(self) -> None:
         plan = self.plan()
         self.world.broken = "release edit"
@@ -207,8 +196,6 @@ class ReleaseTest(unittest.TestCase):
             self.platform.publish(plan, dry_run=False)
         self.world.newest["ledger"] = "2.0.0"
         self.assertEqual(self.plan()["manifest"], plan["manifest"])
-        with self.assertRaisesRegex(RefusedError, "unfinished"):
-            _ = self.plan("ledger=2.0.0")
         self.world.releases[0]["assets"] = []
         self.world.tags.clear()
         self.assertEqual(self.plan()["manifest"]["images"]["ledger"]["version"], "2.0.0")

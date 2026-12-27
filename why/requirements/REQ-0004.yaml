@@ -7,9 +7,7 @@ description: >-
   compute the number as DEC-0004 describes. It must refuse a component that is
   older than in the last platform version, an image whose content changed under
   the same version, and a component version that the main branch lists as
-  blocked. A maintainer must be able to name older component versions, down to
-  those of the last platform version, and to demand a version with at least a
-  given jump.
+  blocked.
 rationale: >-
   The number tells operators what to expect, and update tools rely on versions
   that only go forward.

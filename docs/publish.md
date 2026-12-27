@@ -6,13 +6,9 @@ The workflow **Release** does everything. It runs every Monday at 02:17 (Berlin)
 
 ## Start it by hand
 
-Choose **Run workflow** on `main`. Without inputs it does the same as on Monday.
+Choose **Run workflow** on `main`. It does the same as on Monday. With `dry_run` it does everything except publishing, and the summary shows the version, its notes and its tags.
 
-| Input | Use |
-| --- | --- |
-| `dry_run` | Do everything except publishing. The summary shows the version, its notes and its tags. |
-| `versions` | Hold components back, for example `ledger=4.2.0`, down to the versions of the last platform version. |
-| `at_least` | Publish without a new component, for example after a correction of the Compose file, or raise the number further. |
+A correction that changes no component, for example in the Compose file, is published with the next changed component.
 
 ## When it fails
 
@@ -20,11 +16,11 @@ Choose **Run workflow** on `main`. Without inputs it does the same as on Monday.
 | --- | --- |
 | "Compose the version" | The summary names the reason. |
 | One test, and the reason is outside, such as the registry | "Re-run failed jobs". The other tests keep their result. |
-| One test, because a component is broken | Release a repaired component and start a new run. Until then, hold it back with `versions`. |
+| One test, because a component is broken | Release a repaired component and start a new run. |
 | One test, because the test is wrong | Correct it on `main` and start a **new** run. A repeated one uses the old test. |
 | "Publish the version" | "Re-run failed jobs", or wait for the next run. Both finish the same version. |
 
-A version that is not finished exists as a draft. The next run finishes it before anything else and takes no inputs meanwhile. If its images turn out to be broken, delete the draft: the following version skips the number.
+A version that is not finished exists as a draft. The next run finishes it before anything else. If its images turn out to be broken, delete the draft: the following version skips the number.
 
 Never delete a published version, its Git tag or an image tag.
 

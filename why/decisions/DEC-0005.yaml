@@ -10,7 +10,7 @@ decision: |-
   workflow at any time.
 
   All four components move together. When one of them does not pass, nothing is
-  published until it is repaired or a maintainer holds it back by name.
+  published until it is repaired.
 
   The image tags are set before the release is published. An interrupted
   publication is continued with the same images. A published version is never

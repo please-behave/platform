@@ -4,7 +4,7 @@ platform_release.py edge                  the images of compose.edge.yaml, for t
 platform_release.py prepare               the next platform version, or the end when nothing changed
 platform_release.py publish [--dry-run]   the version that `prepare` composed and the tests passed
 
-The inputs come from the environment: VERSIONS, AT_LEAST, UPDATE_FROM and, for `publish`, PLAN.
+The inputs come from the environment: VERSIONS and UPDATE_FROM for `edge`, PLAN for `publish`.
 """
 
 import json
@@ -225,7 +225,7 @@ class Platform:
         blocked = cast("list[str]", json.loads((self.root / "state/blocked.json").read_text(encoding="utf-8")))
         for component, image in images.items():
             if f"{component} {image['version']}" in blocked:
-                message = f"{component} {image['version']} is blocked in state/blocked.json. Release a newer one or name another version."
+                message = f"{component} {image['version']} is blocked in state/blocked.json. Release a newer one."
                 raise RefusedError(message)
 
     def check_tags(self, manifest: Manifest) -> list[str]:
@@ -247,18 +247,15 @@ class Platform:
             version = raised(version, JUMPS.index("patch"))
         return version
 
-    def prepare(self, named: str, at_least: str) -> Plan | None:
+    def prepare(self) -> Plan | None:
         releases = self.releases()
         published = [release for release in releases if not release["draft"]]
         base = published[0]["tag_name"] if published else ""
         drafts = [release["tag_name"] for release in releases if release["draft"]]
         if drafts:
-            if named or at_least:
-                message = f"{drafts[0]} is unfinished. Start the workflow without inputs to finish it, or delete the draft."
-                raise RefusedError(message)
             manifest = self.manifest(drafts[0])
             return {"manifest": manifest, "base": base, "starts": self.starts(published, manifest), "reasons": ["finishes the draft"]}
-        manifest = describe(choose(named, self.execute), self.root)
+        manifest = describe(choose("", self.execute), self.root)
         self.check_blocked(manifest["images"])
         if not base:
             manifest["version"] = self.free(FIRST, manifest)
@@ -266,9 +263,7 @@ class Platform:
         previous = self.manifest(base)
         _ = self.check_tags(previous)
         changed, reasons = compare(previous, manifest)
-        if at_least:
-            reasons[f"at least {at_least} was asked for"] = JUMPS.index(at_least)
-        elif not changed:
+        if not changed:
             return None
         manifest["version"] = self.free(raised(previous["version"], min(reasons.values())), manifest)
         texts = [f"{JUMPS[jump]}: {reason}" for reason, jump in reasons.items()]
@@ -302,7 +297,7 @@ class Platform:
         if found and self.manifest(name) == manifest:
             return
         if found:
-            message = f"There is a draft {name} with other content. Delete it or start the workflow without inputs."
+            message = f"There is a draft {name} with other content. Delete it or start a new run, which finishes it."
             raise RefusedError(message)
         with tempfile.TemporaryDirectory() as directory:
             files = {
@@ -376,8 +371,7 @@ def hand_on(plan: Plan | None, served: list[Target] | None = None) -> None:
 
 def main(command: str, *options: str) -> None:
     platform = Platform(os.environ["GITHUB_REPOSITORY"], run, summarize)
-    named, asked, before = (os.environ.get(name, "").strip() for name in ("VERSIONS", "AT_LEAST", "UPDATE_FROM"))
-    at_least = asked if asked in JUMPS else ""
+    named, before = (os.environ.get(name, "").strip() for name in ("VERSIONS", "UPDATE_FROM"))
     if command == "edge":
         images = choose(named, run) if named else pinned((ROOT / EDGE).read_text(encoding="utf-8"))
         manifest = describe(images, ROOT)
@@ -386,7 +380,7 @@ def main(command: str, *options: str) -> None:
         starts = [platform.start(before, choose(before, run), images, "")] if before else platform.starts(published, manifest)
         hand_on({"manifest": manifest, "base": "", "starts": starts, "reasons": []}, platform.served_by_cli(published))
     elif command == "prepare":
-        plan = platform.prepare(named, at_least)
+        plan = platform.prepare()
         if plan is None:
             summarize("No component changed since the last platform version. There is nothing to release.")
         hand_on(plan)
