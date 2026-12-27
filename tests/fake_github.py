@@ -4,11 +4,13 @@ The published images know GitHub's addresses by heart, so the containers resolve
 the certificate authority that it creates for one run.
 """
 
+import errno
 import json
 import ssl
 import subprocess
 import textwrap
 import threading
+import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -168,12 +170,28 @@ def handler(world: World) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
+def listen(world: World) -> ThreadingHTTPServer:
+    """Take the port, which something else on a fresh runner has held for a moment before."""
+    for _ in range(30):
+        try:
+            return ThreadingHTTPServer(("0.0.0.0", HTTPS), handler(world))
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            time.sleep(1)
+    sockets = subprocess.run(
+        ["/usr/bin/sudo", "-n", "/usr/bin/ss", "-antp", f"sport = :{HTTPS}"], capture_output=True, text=True, check=False
+    )
+    message = f"Port {HTTPS} stays in use:\n{sockets.stdout}"
+    raise RuntimeError(message)
+
+
 def serve(world: World, directory: Path) -> Path:
     """Serve GitHub in the background and return the authority that its clients have to trust."""
     authority, certificate, key = certify(directory)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate, key)
-    server = ThreadingHTTPServer(("0.0.0.0", HTTPS), handler(world))
+    server = listen(world)
     server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return authority
