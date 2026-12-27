@@ -62,4 +62,7 @@ runs:
           tar xz --directory contracts --strip-components 5 --wildcards '*/why/contracts/browser/*.md'
     - name: Let the stand-in for GitHub listen on port 443
       shell: bash
-      run: sudo sysctl net.ipv4.ip_unprivileged_port_start=443
+      run: |
+        sudo sysctl net.ipv4.ip_unprivileged_port_start=443
+        sudo ss -Hltnp 'sport = :443'
+        sudo ss -Hantp 'sport = :443'
