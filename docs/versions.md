@@ -34,10 +34,6 @@ The command line is not part of a platform version, because it is installed wher
 
 Without a limit, every later command line works. The newest one is tested against the published platform versions before this repository names it as tested in [`cli.json`](../state/cli.json).
 
-## Withdrawn versions
-
-None. A version with a serious defect gets the word "withdrawn" in its title and a line here. Its images stay, and a repaired version follows.
-
 ## Edge
 
 [`compose.edge.yaml`](../compose/compose.edge.yaml) names the newest releases of the components that passed the tests together. It is meant for [trying out](try-it.md): it changes at any time, and nobody tests the way from one edge to the next.

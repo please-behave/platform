@@ -5,9 +5,8 @@ description: >-
   The workflow must take the newest release of each component and must end
   without a version when none changed since the last platform version. It must
   compute the number as DEC-0004 describes. It must refuse a component that is
-  older than in the last platform version, an image whose content changed under
-  the same version, and a component version that the main branch lists as
-  blocked.
+  older than in the last platform version and an image whose content changed
+  under the same version.
 rationale: >-
   The number tells operators what to expect, and update tools rely on versions
   that only go forward.

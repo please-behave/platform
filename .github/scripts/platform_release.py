@@ -92,7 +92,6 @@ class Release(TypedDict):
     tag_name: str
     assets: list[Asset]
     draft: bool
-    prerelease: bool
 
 
 def tag(component: str, version: str) -> str:
@@ -203,30 +202,22 @@ class Platform:
 
     def starts(self, published: list[Release], target: Manifest) -> list[Start]:
         """Return the last version and the first one from which an operator may go straight to the target."""
-        usable = [release for release in published if not release["prerelease"]]
         major = number(target["version"])[0]
-        same = [release for release in usable if number(release["tag_name"][1:])[0] == major]
-        names = dict.fromkeys(release["tag_name"] for release in [*usable[:1], *same[-1:]])
+        same = [release for release in published if number(release["tag_name"][1:])[0] == major]
+        names = dict.fromkeys(release["tag_name"] for release in [*published[:1], *same[-1:]])
         return [self.start(name[1:], self.manifest(name)["images"], target["images"], name) for name in names]
 
     def served_by_cli(self, published: list[Release]) -> list[Target]:
         """Return the versions that the newest CLI has to work with, one for each gateway, because it talks to nothing else."""
-        usable = [release["tag_name"] for release in published if not release["prerelease"]]
-        major = number(usable[0][1:])[0] if usable else 0
-        current = [name for name in usable if number(name[1:])[0] == major]
+        names = [release["tag_name"] for release in published]
+        major = number(names[0][1:])[0] if names else 0
+        current = [name for name in names if number(name[1:])[0] == major]
         gateways: dict[str, Target] = {}
-        for name in usable[: len(current) + 1]:
+        for name in names[: len(current) + 1]:
             images = self.manifest(name)["images"]
             if supports(cli_range(self.root), name[1:]):
                 _ = gateways.setdefault(images["gateway"]["version"], {"name": name[1:], "images": images})
         return list(gateways.values())
-
-    def check_blocked(self, images: Images) -> None:
-        blocked = cast("list[str]", json.loads((self.root / "state/blocked.json").read_text(encoding="utf-8")))
-        for component, image in images.items():
-            if f"{component} {image['version']}" in blocked:
-                message = f"{component} {image['version']} is blocked in state/blocked.json. Release a newer one."
-                raise RefusedError(message)
 
     def check_tags(self, manifest: Manifest) -> list[str]:
         """Return the components whose tag is still missing. A tag with other content is never replaced."""
@@ -256,7 +247,6 @@ class Platform:
             manifest = self.manifest(drafts[0])
             return {"manifest": manifest, "base": base, "starts": self.starts(published, manifest), "reasons": ["finishes the draft"]}
         manifest = describe(choose("", self.execute), self.root)
-        self.check_blocked(manifest["images"])
         if not base:
             manifest["version"] = self.free(FIRST, manifest)
             return {"manifest": manifest, "base": base, "starts": [], "reasons": ["the first version"]}

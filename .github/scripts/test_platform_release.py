@@ -65,7 +65,7 @@ class World:
         if action == "create":
             self.files[name] = {Path(path).name: Path(path).read_text(encoding="utf-8") for path in command[4:6]}
             assets = [{"name": file} for file in self.files[name]]
-            self.releases.append({"tag_name": name, "draft": True, "prerelease": False, "assets": assets})
+            self.releases.append({"tag_name": name, "draft": True, "assets": assets})
         else:
             next(release for release in self.releases if release["tag_name"] == name)["draft"] = False
         return ""
@@ -85,7 +85,6 @@ class ReleaseTest(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.write("state/cli.json", '{"minimum": "4.9.0", "tested": "4.9.0", "limits": []}')
-        self.write("state/blocked.json", "[]")
         self.write(OLDEST_POSTGRES, "image: docker.io/library/postgres:17-alpine")
         self.edge()
         self.world = World()
@@ -151,15 +150,11 @@ class ReleaseTest(unittest.TestCase):
                 self.assertIsNone(self.platform.prepare())
                 self.assertEqual(self.ship(cockpit="1.0.1"), "2.0.0")
 
-    # @verifies REQ-0004: a step back, changed content and a blocked version are refused
+    # @verifies REQ-0004: a step back and changed content are refused
     def test_a_bad_candidate_is_refused(self) -> None:
         _ = self.ship(ledger="1.1.0")
         self.world.newest["ledger"] = "1.0.9"
         with self.assertRaisesRegex(RefusedError, "went back"):
-            _ = self.plan()
-        self.world.newest["ledger"] = "1.2.0"
-        self.write("state/blocked.json", '["ledger 1.2.0"]')
-        with self.assertRaisesRegex(RefusedError, "blocked"):
             _ = self.plan()
         self.world.newest["ledger"] = "1.1.0"
         self.world.tags[f"{REGISTRY}/ledger:v1.1.0"] = digest("ledger", "other")
@@ -225,18 +220,17 @@ class ReleaseTest(unittest.TestCase):
         self.platform.publish(self.plan(), dry_run=True)
         self.assertEqual((self.world.releases, self.world.tags), ([], {}))
 
-    # @verifies REQ-0003: updates start from the last usable version and the first one of the major
+    # @verifies REQ-0003: updates start from the last version and the first one of the major
     def test_the_versions_to_update_from(self) -> None:
         for patch in range(4):
             _ = self.ship(cockpit=f"1.0.{patch}")
-        self.world.releases[-1]["prerelease"] = True
         self.world.contracting = {"1.1.0": "20270101000000 1.1.0"}
         self.world.newest["cockpit"] = "1.0.9"
-        self.assertEqual([(start["name"], start["back"]) for start in self.plan()["starts"]], [("1.0.2", True), ("1.0.0", True)])
+        self.assertEqual([(start["name"], start["back"]) for start in self.plan()["starts"]], [("1.0.3", True), ("1.0.0", True)])
         self.world.newest["ledger"] = "1.1.0"
         self.assertEqual([start["back"] for start in self.plan()["starts"]], [False, False])
         self.world.newest["ledger"] = "2.0.0"
-        self.assertEqual([start["name"] for start in self.plan()["starts"]], ["1.0.2"])
+        self.assertEqual([start["name"] for start in self.plan()["starts"]], ["1.0.3"])
 
     # @verifies REQ-0006: each gateway of the major and the last version before it, without those that a limit excludes
     def test_the_versions_that_a_new_cli_serves(self) -> None:

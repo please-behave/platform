@@ -22,14 +22,7 @@ A correction that changes no component, for example in the Compose file, is publ
 
 A version that is not finished exists as a draft. The next run finishes it before anything else. If its images turn out to be broken, delete the draft: the following version skips the number.
 
-Never delete a published version, its Git tag or an image tag.
-
-## Withdraw a version
-
-1. Mark the release as a pre-release, add "(withdrawn, use X.Y.Z)" to its title and the reason to its notes. Updates are then no longer tested from it.
-2. Add a line to [Withdrawn versions](versions.md#withdrawn-versions), and let the [preset](../renovate/operators.json) skip it with `allowedVersions`.
-3. Add the broken component to [`blocked.json`](../state/blocked.json), for example `["ledger 4.3.0"]`, so that no run takes it again.
-4. Release a repaired component and start the workflow.
+Never delete a published version, its Git tag or an image tag. A defect is repaired by the next version: release the repaired component and start the workflow.
 
 ## When a new CLI breaks something
 
