@@ -21,7 +21,7 @@ services:
     networks: [private]
 
   migrate:
-    image: ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
+    image: ghcr.io/please-behave/ledger:v4.3.0@sha256:f8e89aebc2b95f4764196b092487e7d2c68d14b240c198511afe88272a27a29a
     command: ["migrate"]
     environment: &ledger-environment
       LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
@@ -31,7 +31,7 @@ services:
     networks: [private]
 
   ledger:
-    image: ghcr.io/please-behave/ledger:v3.11.0@sha256:682a10e8ca0d76e697cef07698c0c5f3afed968a96d4b3810908b9b5afe5fd58
+    image: ghcr.io/please-behave/ledger:v4.3.0@sha256:f8e89aebc2b95f4764196b092487e7d2c68d14b240c198511afe88272a27a29a
     environment: *ledger-environment
     depends_on:
       migrate:
@@ -41,7 +41,7 @@ services:
     networks: [private]
 
   gateway:
-    image: ghcr.io/please-behave/gateway:v2.11.0@sha256:10554ef730a5ca0d3dfef98d403bcd5f9fc9b108b10858398508af2a38030cf5
+    image: ghcr.io/please-behave/gateway:v2.12.0@sha256:7aa052d60f3c0ed60d300dbe0f41d82b1fe0a644217f13c365d7e03527547c2e
     environment:
       GATEWAY_LEDGER_URL: http://ledger:8080
       GATEWAY_API_KEYS: "${GATEWAY_API_KEYS:?}"
@@ -57,7 +57,7 @@ services:
     networks: [default, private]
 
   cockpit:
-    image: ghcr.io/please-behave/cockpit:v1.37.0@sha256:d3d68d914b490db4b064b57ff951776400e7d2eb7a90235e6485c89d85b60626
+    image: ghcr.io/please-behave/cockpit:v1.38.0@sha256:36f8ef2c3a69afaa91279a7e7e0a42cbd04b4358608ad0462eca4071c290b0d4
     environment:
       COCKPIT_BIND_ADDR: 0.0.0.0:8080
       COCKPIT_LEDGER_URL: http://ledger:8080
