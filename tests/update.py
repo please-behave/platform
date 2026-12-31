@@ -25,10 +25,13 @@ services:
     environment:
       GATEWAY_RATE_LIMIT_PER_MINUTE: "100000"
 """
-# Every update replaces the gateway, also when both versions contain the same one.
-REPLACED_GATEWAY = """
+# Every update replaces the gateway and the ledger, also when both versions contain the same one.
+REPLACED = """
 services:
   gateway:
+    labels:
+      example.update: "{number}"
+  ledger:
     labels:
       example.update: "{number}"
 """
@@ -175,7 +178,7 @@ def check_backup(stack: Stack) -> None:
 def change(stack: Stack, images: Images, number: int, *options: str) -> None:
     """Change the tags and run the command of the guide."""
     stack.use(images)
-    stack.set_overrides(NO_RATE_LIMIT, REPLACED_GATEWAY.format(number=number))
+    stack.set_overrides(NO_RATE_LIMIT, REPLACED.format(number=number))
     began = time.monotonic()
     if not stack.up(*options):
         message = "docker compose up failed"
@@ -208,7 +211,7 @@ def update(start: Images, target: Images, compose: Path, *, failing: bool, back:
         if failing:
             step("Update, but the migration fails")
             stack.use(target)
-            stack.set_overrides(NO_RATE_LIMIT, REPLACED_GATEWAY.format(number=1), BROKEN_MIGRATION)
+            stack.set_overrides(NO_RATE_LIMIT, REPLACED.format(number=1), BROKEN_MIGRATION)
             if stack.up():
                 message = "docker compose up succeeded although the migration failed"
                 raise TestedVersionsError(message)
