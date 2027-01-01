@@ -39,7 +39,7 @@ jobs:
         with:
           install_args: python
           experimental: true
-          version: 2026.12.17
+          version: 2026.12.18
       - id: version
         env:
           GH_TOKEN: ${{ github.token }}
@@ -75,7 +75,7 @@ jobs:
         with:
           install_args: python
           experimental: true
-          version: 2026.12.17
+          version: 2026.12.18
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
