@@ -21,7 +21,7 @@ services:
     networks: [private]
 
   migrate:
-    image: ghcr.io/please-behave/ledger:v4.3.0@sha256:f8e89aebc2b95f4764196b092487e7d2c68d14b240c198511afe88272a27a29a
+    image: ghcr.io/please-behave/ledger:v4.4.0@sha256:2e9bdae01b6522434bb730e0b744bda4ac1a4df574e0eb028b921e7674ee9b9c
     command: ["migrate"]
     environment: &ledger-environment
       LEDGER_DATABASE_URL: "postgresql://ledger:${LEDGER_DATABASE_PASSWORD:?}@postgres:5432/ledger"
@@ -31,7 +31,7 @@ services:
     networks: [private]
 
   ledger:
-    image: ghcr.io/please-behave/ledger:v4.3.0@sha256:f8e89aebc2b95f4764196b092487e7d2c68d14b240c198511afe88272a27a29a
+    image: ghcr.io/please-behave/ledger:v4.4.0@sha256:2e9bdae01b6522434bb730e0b744bda4ac1a4df574e0eb028b921e7674ee9b9c
     environment: *ledger-environment
     depends_on:
       migrate:
