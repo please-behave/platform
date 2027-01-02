@@ -63,6 +63,35 @@ The gateway checks policies before the ledger does and has the same limits: `GAT
 | `COCKPIT_GITHUB_CALLBACK_URL` | required | The public address of the cockpit, followed by `/sign-in/callback`. Must be HTTPS and the same as in the OAuth app. | `https://cockpit.example.org/sign-in/callback` |
 | `COCKPIT_COOKIE_KEY` | required, **secret** | Encrypts the sessions in the browsers. 128 hexadecimal digits, the same on every instance. | output of `openssl rand -hex 64` |
 | `COCKPIT_LOG` | `info` | [Log filter](logs-and-troubleshooting.md#choose-what-is-logged). | `cockpit=debug` |
+| `COCKPIT_MCP_ENABLED` | `false` | `true` or `false`. `true` lets the [agents of viewers read findings](#let-agents-read-findings). Names and states of repositories, private ones too, then reach the model that a viewer's agent uses. | `true` |
+
+### Let agents read findings
+
+A viewer can connect an agent on their own computer to the cockpit and ask it which repositories need fixing and why. It only reads, and only what that viewer can see. What it reads goes to the AI model that the agent uses, which usually runs at the agent's provider, so decide first whether your organization allows that.
+
+The cockpit can do this from version 1.39.0. The [Compose file of the edge](versions.md#edge) has such a version. Platform version 1.0.0 does not and ignores the setting.
+
+**Turn it on.** Set `COCKPIT_MCP_ENABLED=true` for all cockpit instances and replace them. With the [Compose file](compose.md), put the line into `settings.env`.
+
+**Proxy.** Besides the pages, pass these addresses of the cockpit's host name on to it: `/mcp` and everything below `/oauth/` and `/.well-known/`. Keep the public host name in `Host`, the one in `COCKPIT_GITHUB_CALLBACK_URL`: `/mcp` refuses any other.
+
+**Check.** From outside:
+
+```sh
+curl -i https://cockpit.example.org/.well-known/oauth-protected-resource/mcp
+curl -i -X POST https://cockpit.example.org/mcp
+curl -i -X POST https://cockpit.example.org/oauth/token
+```
+
+| Address | Turned on | Turned off |
+| --- | --- | --- |
+| `/.well-known/oauth-protected-resource/mcp` | `200`, and `resource` is the public address of the cockpit followed by `/mcp` | `303` |
+| `/mcp` | `401` with a header `WWW-Authenticate` | `303` |
+| `/oauth/token` | `400` with `invalid_request` | `303` |
+
+These commands do not show whether the proxy keeps `Host`, because `/mcp` looks at it only after a sign-in. So connect one agent yourself and ask it which repositories need fixing.
+
+**Tell your users** the address of the cockpit and that the guide [Let an agent read your findings](https://please-behave.github.io/docs/guides/let-an-agent-read-findings.html) in the documentation repository leads them through the rest.
 
 ## GitHub collector
 
@@ -90,7 +119,7 @@ Rotate a secret at once when it may have leaked, and otherwise by your own rules
 | Secret | How to rotate | What others notice |
 | --- | --- | --- |
 | Database password | Change it in PostgreSQL, then replace all ledger instances right away. Open connections continue, new ones fail until then. | Possibly short failures of single requests |
-| `COCKPIT_COOKIE_KEY` | Replace all cockpit instances with the new key. | Everybody has to sign in again. This is also the way to end all sessions at once. |
+| `COCKPIT_COOKIE_KEY` | Replace all cockpit instances with the new key. | Everybody has to sign in again, agents included. This is also the way to end all sessions and all [sign-ins of agents](#let-agents-read-findings) at once. A single sign-in of an agent cannot be ended. |
 | Sender key | [Add the new entry, switch the sender, remove the old entry](admit-senders.md#rotate-or-withdraw-a-key). | Nothing |
 | `COCKPIT_GITHUB_CLIENT_SECRET` | Generate a second secret in the OAuth app, replace the cockpit instances, then delete the first one on GitHub. | Nothing; running sessions do not use it |
 | `GITHUB_COLLECTOR_TOKEN_<OWNER>` | Create a new token, replace the collector, then delete the old one. | Nothing |

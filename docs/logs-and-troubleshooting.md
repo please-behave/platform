@@ -128,6 +128,17 @@ printf %s "$PLEASE_GATEWAY_KEY" | openssl dgst -sha256
 
 **"This GitHub account has no access."** If it affects one person, they are not a collaborator of any repository in the scopes, or became one only [a few hours ago](connect-github.md#how-long-changes-take). If it affects everybody, the ledger has no current access from the collector. Look for `github access read failed` in its log: the account behind the token needs write access to the repositories.
 
+## An agent cannot connect
+
+This is about [agents that read findings](settings.md#let-agents-read-findings).
+
+| What the user sees | Cause and what to do |
+| --- | --- |
+| The agent finds no endpoint, for example it reports a page of type `text/html` where it expects MCP | The address it was given has to be that of the cockpit followed by `/mcp`. Then run the [check](settings.md#let-agents-read-findings). `303`: `COCKPIT_MCP_ENABLED` is not `true` in the running cockpit, or its version is older than 1.39.0. Another answer than the check names: the proxy does not pass the address on. |
+| The sign-in succeeds, but the connection still fails with `403` | The proxy changes `Host`. Keep the public host name. |
+| The agent has to sign in again after eight hours | This is intended: a sign-in lasts eight hours and cannot be renewed. The user signs in again in the agent. |
+| The agent has to sign in again earlier | `COCKPIT_COOKIE_KEY` was changed or differs between instances. |
+
 ## Somebody signs in and sees nothing
 
 | What they see | Cause |

@@ -24,7 +24,7 @@ COCKPIT_GITHUB_CALLBACK_URL=https://cockpit.example.org/sign-in/callback
 COCKPIT_COOKIE_KEY=
 ```
 
-All of them are required. `LEDGER_DATABASE_PASSWORD` exists only in these files, which build the URL of the database from it. Use only letters and digits. The scopes and tokens of the collector go into a second file, `.env.collector`.
+All of them are required. [`COCKPIT_MCP_ENABLED`](settings.md#let-agents-read-findings) is optional and `false` without a value. `LEDGER_DATABASE_PASSWORD` exists only in these files, which build the URL of the database from it. Use only letters and digits. The scopes and tokens of the collector go into a second file, `.env.collector`.
 
 The commands on this page read these variables from your shell:
 
@@ -37,7 +37,7 @@ This starts PostgreSQL, runs `migrate` and then starts the services. The gateway
 
 ## Extend the files
 
-The files pass on only the variables above. Set others in a file of your own, for example `compose.local.yaml`, and add it with `COMPOSE_FILE=compose.yaml:compose.local.yaml`. This one admits CI, sets the time zone and uses a PostgreSQL outside:
+The files pass on only the variables above and `COCKPIT_MCP_ENABLED`. Set others in a file of your own, for example `compose.local.yaml`, and add it with `COMPOSE_FILE=compose.yaml:compose.local.yaml`. This one admits CI, sets the time zone and uses a PostgreSQL outside:
 
 ```yaml
 services:
